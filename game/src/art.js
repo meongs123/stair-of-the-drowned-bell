@@ -29,7 +29,14 @@ function blobPath(ctx, pts) {
 // one painterly form: base fill, clipped shadow side + highlight, outline
 function form(ctx, pts, base, o = {}) {
   blobPath(ctx, pts);
-  ctx.fillStyle = base; ctx.fill();
+  if (o.grad && base.startsWith('#')) {
+    let mnY = 1e9, mxY = -1e9;
+    for (const [, y] of pts) { mnY = Math.min(mnY, y); mxY = Math.max(mxY, y); }
+    const g = ctx.createLinearGradient(0, mnY, 0, mxY);
+    g.addColorStop(0, shade(base, 1.14)); g.addColorStop(0.45, base); g.addColorStop(1, shade(base, 0.76));
+    ctx.fillStyle = g;
+  } else ctx.fillStyle = base;
+  ctx.fill();
   if (base.startsWith('#') && o.flat !== true) {
     ctx.save(); blobPath(ctx, pts); ctx.clip();
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
@@ -108,23 +115,40 @@ function boots(ctx, color, o = {}) {
     if (o.trim) line(ctx, [[x - 7, -10.2], [x, -9.2], [x + 6.6, -10.2]], o.trim, 1.6);
   }
 }
+function shoeTips(ctx, color, spread = 11) { // feet peeking under a robe hem
+  for (const sgn of [-1, 1]) {
+    const x = sgn * spread;
+    form(ctx, [[x - 6.5, -5], [x + 5.5, -5], [x + 8, -0.5], [x - 7, -0.5]], sgn < 0 ? shade(color, 0.85) : color, { lw: 1.3 });
+    form(ctx, [[x - 6.8, -2.6], [x + 7.6, -2.6], [x + 8, -0.5], [x - 7, -0.5]], shade(color, 0.55), { stroke: false });
+  }
+}
 function cape(ctx, color, sway, o = {}) {
   const hem = o.long ? -4 : -12;
   form(ctx, [[-15, -60], [15, -60], [23 + sway, hem - 8], [15 + sway * 0.6, hem + 3], [6, hem - 4], [-2, hem + 4], [-11, hem - 4], [-23 + sway, hem - 8]], shade(color, 0.8),
-    { rim: [[-15, -58], [-21 + sway * 0.5, -34], [-22 + sway, hem - 6]] });
+    { grad: true, lw: 1.3, ink: 'rgba(58,34,22,0.78)', rim: [[-15, -58], [-21 + sway * 0.5, -34], [-22 + sway, hem - 6]] });
   form(ctx, [[-13, -58], [-2, -58], [-4, hem + 2], [-11, hem - 4], [-20 + sway, hem - 7]], shade(color, 1.02), { stroke: false, hiA: 0.35 });
   line(ctx, [[4, -56], [7 + sway * 0.5, -34], [8 + sway * 0.7, hem - 2]], shade(color, 0.55), 1.6, 0.7); // fold
+  line(ctx, [[-6, -56], [-8 + sway * 0.4, -34], [-9 + sway * 0.6, hem - 1]], shade(color, 0.6), 1.4, 0.6);
+  line(ctx, [[1, -57], [2 + sway * 0.5, -33], [3 + sway * 0.7, hem - 3]], shade(color, 1.18), 1.5, 0.55); // fold highlight
   if (o.trim) line(ctx, [[-21 + sway, hem - 5], [-11, hem - 1], [-2, hem + 6], [6, hem - 1], [15 + sway * 0.6, hem + 5], [22 + sway, hem - 5]], o.trim, 2, 0.9);
 }
 // cape panel over the torso when facing away (FFT back view = mostly cape)
 function backCape(ctx, color, sway, o = {}) {
   const top = o.top ?? -62, hem = o.hem ?? -10, w = o.w ?? 20;
   form(ctx, [[-w + 4, top], [w - 4, top], [w + sway * 0.6, hem - 6], [w * 0.55, hem + 3], [0, hem - 3], [-w * 0.55, hem + 3], [-w + sway * 0.6, hem - 6]], color,
-    { rim: [[-w + 3, top + 6], [-w + 1 + sway * 0.4, (top + hem) / 2], [-w + 2 + sway * 0.6, hem - 4]] });
-  line(ctx, [[-w * 0.4, top + 4], [-w * 0.45 + sway * 0.4, hem - 2]], shade(color, 0.6), 1.8, 0.75);
-  line(ctx, [[w * 0.35, top + 4], [w * 0.42 + sway * 0.5, hem - 2]], shade(color, 0.6), 1.8, 0.75);
-  if (o.trim) line(ctx, [[-w + 2 + sway * 0.6, hem - 4], [-w * 0.55, hem + 4.5], [0, hem - 1.5], [w * 0.55, hem + 4.5], [w - 2 + sway * 0.6, hem - 4]], o.trim, 2.2, 0.95);
-  if (o.emblem) star(ctx, 0, (top + hem) / 2 - 4, 6, o.emblem);
+    { grad: true, lw: 1.25, ink: 'rgba(58,34,22,0.74)',
+      rim: [[-w + 3, top + 6], [-w + 1 + sway * 0.4, (top + hem) / 2], [-w + 2 + sway * 0.6, hem - 4]] });
+  // shoulder yoke shading + hem shadow band (cloth weight, not a sticker)
+  form(ctx, [[-w + 5, top + 1], [w - 5, top + 1], [w - 7, top + 11], [0, top + 15], [-w + 7, top + 11]], shade(color, 0.82), { stroke: false, hiA: 0.25 });
+  form(ctx, [[-w + 2 + sway * 0.6, hem - 9], [w - 2 + sway * 0.6, hem - 9], [w * 0.55, hem + 3], [0, hem - 3], [-w * 0.55, hem + 3]], shade(color, 0.78), { stroke: false, hiA: 0.2 });
+  // three fold lines: dark valley + adjacent highlight ridge
+  for (const f of [-0.45, 0, 0.45]) {
+    line(ctx, [[w * f, top + 5], [w * (f * 1.12) + sway * 0.45, (top + hem) / 2], [w * (f * 1.25) + sway * 0.6, hem - 3]], shade(color, 0.58), 1.7, 0.72);
+    line(ctx, [[w * f + 2.6, top + 6], [w * (f * 1.12) + 2.8 + sway * 0.45, (top + hem) / 2], [w * (f * 1.25) + 3 + sway * 0.6, hem - 4]], shade(color, 1.22), 1.4, 0.5);
+  }
+  // faint cool rim on the shadow (right) edge
+  line(ctx, [[w - 3, top + 7], [w - 1 + sway * 0.5, (top + hem) / 2], [w - 2 + sway * 0.6, hem - 5]], 'rgba(190,205,255,0.4)', 1.3, 0.8);
+  if (o.trim) line(ctx, [[-w + 2 + sway * 0.6, hem - 4], [-w * 0.55, hem + 4.5], [0, hem - 1.5], [w * 0.55, hem + 4.5], [w - 2 + sway * 0.6, hem - 4]], o.trim, 2, 0.9);
 }
 // big chibi head: round face, layered scalloped fringe, long side locks,
 // tiny dot eyes; full hair mass + strand curves when facing away.
@@ -136,9 +160,13 @@ function head(ctx, skin, hair, away, o = {}) {
   ell(ctx, 0, hy + 9, 11, 8, shade(skin, 0.94), { stroke: false, flat: true }); // soft jaw shade
   if (away) {
     form(ctx, [[-18, hy + 6], [-19, hy - 10], [-11, hy - 20], [2, hy - 22], [14, hy - 18], [19, hy - 6], [18, hy + 12], [12, hy + (o.lock ?? 24)], [6, hy + 14], [0, hy + (o.lock ?? 24)], [-6, hy + 14], [-13, hy + (o.lock ?? 24)], [-18, hy + 12]], hair,
-      { rim: [[-17, hy - 8], [-18, hy + 6], [-16, hy + 16]] });
-    for (const dx of [-11, -4, 4, 11]) line(ctx, [[dx, hy - 17], [dx * 1.25, hy - 2], [dx * 1.15, hy + 15]], shade(hair, 0.68), 1.5, 0.65);
-    line(ctx, [[-13, hy - 14], [-5, hy - 19], [4, hy - 18]], shade(hair, 1.35), 2.6, 0.8); // shine band
+      { grad: true, lw: 1.25, ink: 'rgba(58,34,22,0.74)', rim: [[-17, hy - 8], [-18, hy + 6], [-16, hy + 16]] });
+    for (const dx of [-13, -8, -3, 3, 8, 13]) // strand valleys + highlight strands
+      line(ctx, [[dx, hy - 16], [dx * 1.22, hy - 1], [dx * 1.12, hy + 16]], shade(hair, 0.66), 1.35, 0.6);
+    for (const dx of [-10.5, -5.5, 0, 5.5, 10.5])
+      line(ctx, [[dx, hy - 17], [dx * 1.2, hy - 3], [dx * 1.1, hy + 13]], shade(hair, 1.32), 1.5, 0.55);
+    line(ctx, [[-13, hy - 14], [-5, hy - 19], [4, hy - 18]], shade(hair, 1.38), 2.4, 0.8); // shine band
+    line(ctx, [[15, hy - 12], [17, hy + 2], [15, hy + 14]], 'rgba(190,205,255,0.38)', 1.3, 0.8); // cool rim
     return;
   }
   // side locks, tapered, over the shoulders
@@ -172,7 +200,7 @@ function pauldron(ctx, x, y, base, trim) {
 }
 
 export function unitScale(unit) {
-  return unit.job === 'boss' ? 1.22 : 1.1;
+  return unit.job === 'boss' ? 1.11 : 0.91; // -9% boss / -17% normal vs v3
 }
 
 export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
@@ -184,8 +212,10 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
   const c = unit.color, a = unit.accent;
   ctx.save();
   ctx.translate(sx, sy);
-  ell(ctx, 0, 3.5, 31 * s, 10.5 * s, 'rgba(10,6,18,0.42)', { stroke: false, flat: true }); // contact shadow
-  ell(ctx, 0, 3.5, 19 * s, 6.5 * s, 'rgba(10,6,18,0.34)', { stroke: false, flat: true });
+  ctx.save(); ctx.translate(0, 4.5); ctx.scale(1, 0.34); // soft contact shadow
+  const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, 34 * s);
+  sg.addColorStop(0, 'rgba(8,5,16,0.52)'); sg.addColorStop(0.55, 'rgba(8,5,16,0.34)'); sg.addColorStop(1, 'rgba(8,5,16,0)');
+  ctx.beginPath(); ctx.arc(0, 0, 34 * s, 0, 7); ctx.fillStyle = sg; ctx.fill(); ctx.restore();
   ctx.scale(flip * s, s);
   ctx.translate(0, bob);
   const skin = unit.side === 'party' ? '#f6cfA4' : '#cdbfa6';
@@ -223,7 +253,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
     ell(ctx, 0, -30.5, 2, 1.7, GOLD_LO, { stroke: false, flat: true });
     pauldron(ctx, -19, -57, shade(armor, 0.94), knight ? GOLD : null);
     pauldron(ctx, 19, -57, armor, knight ? GOLD : null);
-    if (away) backCape(ctx, knight ? '#b23a3a' : '#4a2c20', sway, { trim: knight ? GOLD : null, emblem: knight ? GOLD_HI : null });
+    if (away) backCape(ctx, knight ? '#b23a3a' : '#4a2c20', sway, { trim: knight ? GOLD : null });
     // sword arm + oversized blade (knight) / rusty cleaver (husk)
     limb(ctx, 20, -54, 30, -42, 9.5, shade(armor, 0.92));
     if (knight) {
@@ -316,6 +346,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
     form(ctx, [[-19, -66], [-19, -86], [-9, -99], [6, -100], [16, -93], [19, -78], [15, -88], [6, -93], [-6, -93], [-14, -86], [-15.5, -74]], shade(c, 0.88),
       { rim: [[-18, -80], [-14, -94], [-5, -99]] });
     line(ctx, [[-14, -86], [-6, -92.5], [6, -92.5], [14.5, -87]], GOLD, 1.8, 0.9); // hood trim
+    if (away) { line(ctx, [[-8, -97], [-9, -82]], shade(c, 0.58), 1.5, 0.7); line(ctx, [[3, -98], [4, -84]], shade(c, 0.58), 1.5, 0.7); line(ctx, [[-13, -94], [-14, -80]], shade(c, 1.28), 1.4, 0.55); }
     ell(ctx, 15.5, -74, 3.4, 2.2, '#7fd67f', { rot: 0.6 }); // leaf pin
     // flowing yellow scarf over one shoulder
     form(ctx, [[-13, -62], [10, -64], [14, -56], [2, -50], [-9, -54]], a);
@@ -334,6 +365,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
       if (mage) star(ctx, dx, -8, 3.1, GOLD_HI);
       else ell(ctx, dx, -8, 2.4, 3.1, 'rgba(191,232,226,0.9)', { stroke: false, flat: true });
     }
+    shoeTips(ctx, mage ? '#6b4a2f' : '#2e4a4a');
     line(ctx, [[-9, -52], [-11, -30], [-13, -16]], shade(c, 0.62), 1.7, 0.75); // folds
     line(ctx, [[10, -52], [12, -30], [14, -16]], shade(c, 0.62), 1.7, 0.75);
     form(ctx, [[-15.5, -43], [15.5, -43], [16.5, -35.5], [-16.5, -35.5]], shade(c, 0.68), { hiA: 0.3 }); // sash
@@ -350,7 +382,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
         line(ctx, [[sgn * 18, -30], [sgn * 26, -38]], shade('#57b8a8', 0.65), 1.6, 0.8);
       }
     }
-    if (away) backCape(ctx, shade(c, 0.86), sway, { trim: mage ? GOLD : '#bfe8e2', emblem: mage ? GOLD_HI : null, hem: -8 });
+    if (away) backCape(ctx, shade(c, 0.86), sway, { trim: mage ? GOLD : '#bfe8e2', hem: -8 });
     // wide bell sleeves
     form(ctx, [[-14, -56], [-27, -46], [-30, -32], [-19, -30], [-13, -42]], shade(c, 0.92));
     hand(ctx, -25, -34, mage ? skinC : skin, 4.2);
@@ -380,7 +412,8 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
         { rim: [[-12, -90], [-8, -104], [-2, -108]] });
       form(ctx, [[-13.2, -87], [13.2, -87], [12.4, -93.5], [-12.4, -93.5]], a, { hiA: 0.35 });
       gem(ctx, 0, -90.5, 3.6, GOLD_HI);
-      star(ctx, -7, -101, 3.8, GOLD_HI); star(ctx, 6, -99, 2.8, GOLD_HI);
+      if (!away) { star(ctx, -7, -101, 3.8, GOLD_HI); star(ctx, 6, -99, 2.8, GOLD_HI); }
+      else { line(ctx, [[-6, -94], [-3, -106]], shade(c, 0.6), 1.5, 0.7); line(ctx, [[5, -94], [7, -104]], shade(c, 0.6), 1.5, 0.7); line(ctx, [[-9, -95], [-7, -105]], shade(c, 1.3), 1.4, 0.55); }
       ell(ctx, 23, -113, 3.2, 3.2, GOLD); // tip bell
     } else {
       // deep sea hood + pale drowned mask with glowing eye holes
@@ -406,6 +439,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
     form(ctx, [[-20.4, -13], [20.4, -13], [21, -1], [11, -5], [0, -1.5], [-11, -5], [-21, -1]], '#e8dcc0', { hiA: 0.25 });
     line(ctx, [[-19.8, -13.5], [0, -10.5], [19.8, -13.5]], GOLD, 2.4);
     for (const dx of [-12, 0, 12]) star(ctx, dx, -8, 3, GOLD);
+    shoeTips(ctx, '#a87c4f');
     // gold stole down the front + sun medallion
     form(ctx, [[-11, -63], [-3.5, -63], [-4.5, -26], [-9, -24]], '#f2d67c');
     form(ctx, [[11, -63], [3.5, -63], [4.5, -26], [9, -24]], '#e9c45e');
@@ -416,7 +450,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
     ell(ctx, 0, -52, 2.2, 2.2, '#fff7e0', { stroke: false, flat: true });
     form(ctx, [[-14.5, -42], [14.5, -42], [15.5, -35], [-15.5, -35]], '#e9b949', { hiA: 0.35 }); // sash
     gem(ctx, 0, -38.5, 3.8, '#fff3c4');
-    if (away) backCape(ctx, '#e3d3a8', sway, { trim: GOLD, emblem: GOLD, hem: -8 });
+    if (away) backCape(ctx, '#e3d3a8', sway, { trim: GOLD, hem: -8 });
     // wide sleeves; left hand raised with healing light
     form(ctx, [[-13, -56], [-27, -48], [-30, -34], [-19, -31], [-12, -43]], '#f3ecd9');
     ell(ctx, -26, -38, 10.5, 10.5, 'rgba(255,233,168,0.42)', { stroke: false, flat: true });
@@ -450,6 +484,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
       form(ctx, [[dx - 4, -6], [dx + 4, -6], [dx + 2.6, -12.5], [dx, -14.5], [dx - 2.6, -12.5]], GOLD, { lw: 1.2 });
       ell(ctx, dx, -4.6, 1.6, 1.4, GOLD_HI, { stroke: false, flat: true });
     }
+    shoeTips(ctx, '#3e2c1c', 14);
     line(ctx, [[-12, -60], [-15, -34], [-17, -19]], 'rgba(30,20,12,0.7)', 2);
     line(ctx, [[13, -60], [16, -34], [18, -19]], 'rgba(30,20,12,0.7)', 2);
     // massive bronze breastplate, layered bands, bell emblem, chain
@@ -463,7 +498,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
     for (let i = 0; i < 7; i++) ell(ctx, -18 + i * 6, -91 + Math.abs(i - 3) * -1.6, 3.8, 3.8, '#3c3f4a'); // chain links
     pauldron(ctx, -26, -90, '#96793f', GOLD);
     pauldron(ctx, 26, -90, '#a8895a', GOLD);
-    if (away) backCape(ctx, '#6e2434', sway, { trim: GOLD, emblem: GOLD_HI, top: -94, hem: -12, w: 25 });
+    if (away) backCape(ctx, '#6e2434', sway, { trim: GOLD_HI, top: -94, hem: -12, w: 25 });
     limb(ctx, -26, -86, -40, -64, 13, '#63502f'); // left gauntlet arm
     form(ctx, [[-47, -72], [-34, -73], [-33, -58], [-40, -54], [-46, -59]], '#7d6238'); // gauntlet
     line(ctx, [[-45, -66], [-35, -66.5]], GOLD, 1.8, 0.85);

@@ -631,6 +631,7 @@ function drawPropsFor(ctx, s, t) {
     else if (p.kind === 'banner') drawBannerPost(ctx, sx + p.dx, sy + p.dy, t, p.x + p.y);
   }
 }
+const HEAD_TOP = { boss: 162, mage: 110, knight: 102, husk: 100, archer: 96, acolyte: 96, cleric: 94 };
 function hpBar(ctx, unit, sx, sy, w) {
   const frac = Math.max(0, unit.hp / unit.maxHp);
   ctx.fillStyle = 'rgba(14,10,22,0.88)';
@@ -744,7 +745,7 @@ export function render(ctx, state, view) {
       .sort((a, b) => a.y - b.y);
     for (const u of here) {
       const { sx, sy } = isoToScreen(u.x, u.y);
-      const topY = sy - (u.job === 'boss' ? 184 : 128);
+      const topY = sy - (HEAD_TOP[u.job] ?? 100);
       if (unit && u.id === unit.id && state.phase === 'play') {
         ctx.beginPath();
         ctx.ellipse(sx, sy + 5, 42 * (u.job === 'boss' ? 1.4 : 1), 17 * (u.job === 'boss' ? 1.4 : 1), 0, 0, Math.PI * 2);
@@ -767,7 +768,7 @@ export function render(ctx, state, view) {
       }
       drawFacingArrow(ctx, u, sx, sy, 1);
       drawUnit(ctx, u, sx, sy + 7, 1, t, view);
-      hpBar(ctx, u, sx, topY, u.job === 'boss' ? 100 : 48);
+      hpBar(ctx, u, sx, topY, u.job === 'boss' ? 92 : 44);
     }
   }
 
@@ -818,12 +819,13 @@ export function render(ctx, state, view) {
   for (const p of view.popups) {
     const { sx, sy } = isoToScreen(p.x, p.y);
     const hit = state.units.find((u) => u.alive && u.x === p.x && u.y === p.y);
-    const topY = sy - (hit && hit.job === 'boss' ? 184 : 128);
-    const yy = Math.max(92, topY - 46) - p.rise;
+    const topY = sy - (hit ? (HEAD_TOP[hit.job] ?? 100) : 100);
+    const yy = Math.max(90, topY - 48) - p.rise;
+    const px = Math.max(215, Math.min(1065, sx + (hit && hit.job === 'boss' ? 96 : 58)));
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, p.ttl));
-    outlinedText(ctx, p.text, sx, yy, p.big ? 38 : 27, p.color);
-    if (p.label) outlinedText(ctx, p.label, sx, yy + 30, 19, '#ffe9a8');
+    outlinedText(ctx, p.text, px, yy, p.big ? 38 : 27, p.color);
+    if (p.label) outlinedText(ctx, p.label, px, yy + 30, 19, '#ffe9a8');
     ctx.restore();
   }
 
@@ -860,7 +862,7 @@ function drawTopBar(ctx, state, view, t) {
     ctx.stroke();
     ctx.save();
     ctx.beginPath(); ctx.roundRect(x + 2, 24, slotW - 4, 38, 8); ctx.clip();
-    drawUnit(ctx, u, x + slotW / 2, 66, u.job === 'boss' ? 0.26 : 0.4, t, { still: true });
+    drawUnit(ctx, { ...u, facing: 'S' }, x + slotW / 2, 66, u.job === 'boss' ? 0.29 : 0.45, t, { still: true });
     ctx.restore();
     ctx.fillStyle = 'rgba(16,11,28,0.88)';
     ctx.fillRect(x + 3, 52, slotW - 6, 10);
@@ -903,7 +905,7 @@ function drawLeftPanel(ctx, state, view, buttons, t) {
     ctx.fillStyle = g; ctx.fillRect(16, 106, 134, 104);
     ctx.beginPath(); ctx.ellipse(cxp, 214, 74, 20, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#548a42'; ctx.fill();
-    drawUnit(ctx, unit, cxp, 216, unit.job === 'boss' ? 0.56 : 0.92, t, { still: true });
+    drawUnit(ctx, { ...unit, facing: 'S' }, cxp, 213, unit.job === 'boss' ? 0.62 : 1.04, t, { still: true });
     ctx.restore();
     ctx.strokeStyle = 'rgba(255,209,102,0.4)'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.roundRect(16, 106, 134, 104, 10); ctx.stroke();
@@ -962,7 +964,7 @@ function drawRightPanel(ctx, state, view, t) {
     ctx.beginPath(); ctx.roundRect(1130, y - 15, 134, 30, 7); ctx.clip();
     ctx.fillStyle = u.alive ? 'rgba(255,255,255,0.08)' : 'rgba(255,60,50,0.18)';
     ctx.fillRect(1130, y - 15, 134, 30);
-    drawUnit(ctx, u, 1148, y + 17, 0.32, t, { still: true });
+    drawUnit(ctx, { ...u, facing: 'S' }, 1148, y + 17, 0.37, t, { still: true });
     ctx.restore();
     text(ctx, u.title, 1168, y + 1, 12.5, u.alive ? '#fff' : '#ff9a90', 'left', '800', 'Arial, sans-serif');
     text(ctx, u.alive ? `${u.hp}/${u.maxHp}` : 'FALLEN', 1256, y + 1, 12.5, u.alive ? '#a8ffc9' : '#ff9a90', 'right', '800', 'Arial, sans-serif');

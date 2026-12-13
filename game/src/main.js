@@ -55,9 +55,9 @@ function stageShot(name) {
     // backstab pair left, archer clear on the bridge, mage/cleric front,
     // doom zone over the empty right flank tiles beside her
     place(knight, 1, 4, 31, 'N'); place(archer, 4, 5, 27, 'N');
-    place(mage, 7, 7, 19, 'N'); place(cleric, 1, 7, 29, 'N');
+    place(mage, 7, 7, 19, 'N'); place(cleric, 0, 6, 29, 'N');
     place(bossU, 4, 1, 132, 'S'); place(huskA, 1, 3, 21, 'N');
-    place(huskB, 6, 3, 32, 'S'); place(acolyte, 8, 2, 24, 'S');
+    place(huskB, 7, 3, 32, 'S'); place(acolyte, 8, 1, 24, 'S');
     setOrder(archer, [cleric, huskB, knight, mage, acolyte, huskA, bossU]);
     setTelegraph(state, 6, 4);
     const prev = damagePreview(state, knight, huskA, knight.atk);
@@ -82,7 +82,7 @@ function stageShot(name) {
     ];
   } else if (name === 'backstab') {
     place(knight, 4, 2, 38, 'N'); place(archer, 1, 3, 27, 'E');
-    place(mage, 3, 4, 25, 'N'); place(cleric, 5, 4, 24, 'N');
+    place(mage, 3, 4, 25, 'N'); place(cleric, 6, 5, 24, 'N');
     place(bossU, 4, 1, 74, 'N'); place(huskA, 6, 3, 12, 'W');
     place(huskB, 6, 2, 0, 'S'); place(acolyte, 7, 1, 24, 'S');
     setOrder(knight, [archer, bossU, cleric, mage, acolyte, huskA]);
