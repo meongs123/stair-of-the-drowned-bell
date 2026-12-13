@@ -30,7 +30,7 @@ node serve.ts            # then http://localhost:8080
 # balance gate: node tests/bot-sim.mjs 600
 ```
 
-Controls: click a blue tile to move, a red foe to attack; **A** ability,
+Controls: click a cyan-outlined tile to move, a red foe to attack; **A** ability,
 **W** Wait, arrow keys set facing, **H** help, **R** restart, **M** mute.
 `?seed=` reproduces a battle.
 

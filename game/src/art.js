@@ -558,7 +558,7 @@ function drawUnitRaw(ctx, unit, sx, sy, scale, t, opts = {}) {
 
 // Facing wedge: big bright chevron on the tile edge the unit faces,
 // yellow (ally) / white (enemy) with a thick dark outline so it reads on
-// blue move tiles, red attack tiles and striped blast tiles alike.
+// cyan move outlines, red attack tiles and striped blast tiles alike.
 export function drawFacingArrow(ctx, unit, sx, sy, scale) {
   const dirs = { N: [0.86, -0.5], S: [-0.86, 0.5], E: [0.86, 0.5], W: [-0.86, -0.5] };
   const [dx, dy] = dirs[unit.facing];
@@ -588,14 +588,15 @@ export function drawBaseDisc(ctx, unit, sx, sy, scale = 1) {
   // firm contact shadow, offset toward the light's opposite side
   ctx.save(); ctx.translate(sx + 4 * scale, cy + 3 * scale); ctx.scale(1, 0.42);
   const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx * 1.12);
-  sg.addColorStop(0, 'rgba(5,3,12,0.62)');
-  sg.addColorStop(0.62, 'rgba(5,3,12,0.42)');
+  sg.addColorStop(0, 'rgba(5,3,12,0.74)');
+  sg.addColorStop(0.62, 'rgba(5,3,12,0.52)');
   sg.addColorStop(1, 'rgba(5,3,12,0)');
   ctx.beginPath(); ctx.arc(0, 0, rx * 1.12, 0, 7); ctx.fillStyle = sg; ctx.fill();
   ctx.restore();
-  // dark disc + darker core
+  // dark disc + darker core + thick ink outline anchoring the unit
   ctx.beginPath(); ctx.ellipse(sx, cy, rx, ry, 0, 0, 7);
-  ctx.fillStyle = 'rgba(12,10,22,0.52)'; ctx.fill();
+  ctx.fillStyle = 'rgba(12,10,22,0.64)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(5,3,12,0.92)'; ctx.lineWidth = 3.2 * scale; ctx.stroke();
   ctx.beginPath(); ctx.ellipse(sx, cy + 1, rx * 0.72, ry * 0.72, 0, 0, 7);
   ctx.fillStyle = 'rgba(6,4,14,0.5)'; ctx.fill();
   drawBaseRing(ctx, unit, sx, sy, scale, false);
@@ -605,10 +606,10 @@ function drawBaseRing(ctx, unit, sx, sy, scale, frontOnly) {
   const a0 = frontOnly ? 0 : 0, a1 = frontOnly ? Math.PI : Math.PI * 2;
   ctx.lineCap = 'round';
   ctx.beginPath(); ctx.ellipse(sx, cy, rx, ry, 0, a0, a1);
-  ctx.strokeStyle = 'rgba(10,6,18,0.88)'; ctx.lineWidth = 5 * scale; ctx.stroke();
+  ctx.strokeStyle = 'rgba(10,6,18,0.92)'; ctx.lineWidth = 7.5 * scale; ctx.stroke();
   ctx.beginPath(); ctx.ellipse(sx, cy, rx, ry, 0, a0, a1);
   ctx.strokeStyle = unit.side === 'party' ? '#57b6ff' : '#ff5a4a';
-  ctx.lineWidth = 2.8 * scale; ctx.stroke();
+  ctx.lineWidth = 4 * scale; ctx.stroke();
 }
 // Front arc only, redrawn after the telegraph overlay so the team ring
 // stays readable over striped blast tiles without crossing the sprite.
@@ -648,7 +649,7 @@ for (const job of SPRITE_JOBS) {
     entry.back = darken(entry.img);
     if (job === 'archer') {
       // board-only bright variant: the green hood read muddy against the
-      // blue move tiles, so lift brightness/saturation ~28% at render
+      // canal, so lift brightness/saturation ~28% at render
       const c = document.createElement('canvas');
       c.width = entry.img.naturalWidth; c.height = entry.img.naturalHeight;
       const g = c.getContext('2d');
@@ -688,7 +689,7 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
   // soft contact shadow + AO core (same recipe as the procedural units)
   ctx.save(); ctx.translate(sx + 3.5 * scale, sy + 5 * scale); ctx.scale(1, 0.34);
   const sr = (unit.job === 'boss' ? 54 : 40) * scale;
-  for (const [r, a0] of [[sr, 0.34], [sr * 0.65, 0.5]]) {
+  for (const [r, a0] of [[sr, 0.46], [sr * 0.65, 0.62]]) {
     const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
     sg.addColorStop(0, `rgba(8,5,16,${a0})`); sg.addColorStop(0.6, `rgba(8,5,16,${a0 * 0.55})`); sg.addColorStop(1, 'rgba(8,5,16,0)');
     ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fillStyle = sg; ctx.fill();

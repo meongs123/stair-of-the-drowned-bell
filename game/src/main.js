@@ -1,5 +1,5 @@
 // main.js — input, turn flow, popups, and staged screenshot scenes.
-// Click a blue tile to move, a red foe to attack; A ability, W wait,
+// Click a cyan-outlined tile to move, a red foe to attack; A ability, W wait,
 // arrows set facing, H help, R restart, M mute.
 import {
   createGame, activeUnit, unitAt, moveUnit, applyAttack, applyAbility, endTurn,
@@ -82,11 +82,12 @@ function stageShot(name) {
   const bossU = byJob('boss'), huskA = byJob('husk', 0), huskB = byJob('husk', 1), acolyte = byJob('acolyte');
   if (name === 'battle') {
     // spread across the whole causeway so the wide world reads: backstab
-    // pair diagonal on the ruin terrace, Warden on the blue roof, husk +
-    // acolyte on the east shelf, party fanned over both grassy rises and
-    // the bridge approach, doom zone clear on the east bank
-    place(knight, 3, 4, 31, 'E'); place(archer, 6, 8, 27, 'N');
-    place(mage, 10, 9, 19, 'N'); place(cleric, 2, 8, 29, 'N');
+    // pair diagonal on the ruin terrace, Warden on the lavender roof, husk +
+    // acolyte on the east shelf, Archer mid-bridge on dry stone (never in
+    // the canal), Cleric clear on the front bank away from tree/banner so
+    // all 8 units are visible, Mage on the east rise, doom on the east bank
+    place(knight, 3, 4, 31, 'E'); place(archer, 6, 7, 27, 'N');
+    place(mage, 10, 9, 19, 'N'); place(cleric, 4, 9, 29, 'N');
     place(bossU, 7, 1, 132, 'S'); place(huskA, 4, 3, 21, 'N');
     place(huskB, 10, 2, 32, 'S'); place(acolyte, 11, 1, 24, 'S');
     setOrder(archer, [cleric, huskB, knight, mage, acolyte, huskA, bossU]);
@@ -96,7 +97,7 @@ function stageShot(name) {
     state.log = [
       'Bram strikes the Stair Husk from behind.',
       'TOLLING DOOM: the red striped tiles blast next Warden turn. Move!',
-      'Sella\'s turn — blue tiles move, red foes can be shot.',
+      'Sella\'s turn — cyan outlines move, red foes can be shot.',
     ];
   } else if (name === 'aoe') {
     // Bram caught at the bridge's north end: striped 3x3 covers bridge + canal, the

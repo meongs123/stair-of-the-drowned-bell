@@ -1,7 +1,10 @@
 // render.js — FFT-style diorama, v6 wide world: a 13x11 ruined causeway in
-// four heights (blue-slate roof platform, grey ruin terraces, cliff
+// four heights (lavender-slate roof platform, grey ruin terraces, cliff
 // shelves, a two-tile flooded canal with a stone bridge, grassy front
-// bank) at smaller tiles so units sit small in a broad arena. v4 smooth
+// bank). Red Team fixes: move tiles are cyan outlines (never a blue fill
+// that merges with the navy canal), every drop carries a dark stone side
+// + cast shadow + stair decals so high ground reads in one second, and
+// the board is zoomed ~8% (empty sea/sky cropped). v4 smooth
 // 2.5D polish kept: 1.5x offscreen downscale, multi-stop gradients, radial
 // soft shadows + AO, additive glow, water specular, fog + tilt-shift edge
 // blur + vignette. Screenshot-first (fixed t), labels sim-true.
@@ -10,8 +13,8 @@ import { tileHeight, isWater, reachableTiles, attackTargets, activeUnit, timelin
 import { drawUnit, drawFacingArrow, drawBaseDisc, drawBaseRingFront, unitScale } from './art.js';
 
 export const W = 1280, H = 720;
-const CX = 612, CY = 174, TW = 74, TH = 37, HS = 25;
-const BOARD_SCALE = 0.74; // units small against the wide world, still thumb-readable
+const CX = 590, CY = 150, TW = 80, TH = 40, HS = 27; // +8% zoom vs v6 first cut
+const BOARD_SCALE = 0.80; // units small against the wide world, still thumb-readable
 const INK = '#17101f';
 
 export function isoToScreen(x, y) {
@@ -120,7 +123,7 @@ function drawBackdrop(ctx, t) {
   // stars up top
   ctx.fillStyle = 'rgba(240,240,255,0.8)';
   for (let i = 0; i < 70; i++) {
-    const sx = hash(i, 3, 1) * W, sy = hash(i, 7, 2) * 240;
+    const sx = hash(i, 3, 1) * W, sy = hash(i, 7, 2) * 190;
     ctx.globalAlpha = 0.25 + hash(i, 1, 5) * 0.6;
     ctx.fillRect(sx, sy, 2, 2);
   }
@@ -149,17 +152,17 @@ function drawBackdrop(ctx, t) {
   fogG.addColorStop(1, 'rgba(120,130,180,0.05)');
   ctx.fillStyle = fogG; ctx.fillRect(0, 300, W, 340);
   // sea around the island base
-  const sg = ctx.createLinearGradient(0, 520, 0, 660);
+  const sg = ctx.createLinearGradient(0, 548, 0, 660);
   sg.addColorStop(0, 'rgba(28,84,96,0.0)');
   sg.addColorStop(0.35, 'rgba(26,90,104,0.85)');
   sg.addColorStop(1, 'rgba(16,52,72,0.95)');
   ctx.fillStyle = sg;
-  ctx.fillRect(0, 520, W, 140);
+  ctx.fillRect(0, 548, W, 112);
   ctx.strokeStyle = 'rgba(190,240,235,0.32)';
   ctx.lineWidth = 2;
   for (let i = 0; i < 26; i++) {
     const wx = 190 + hash(i, 11, 3) * 950;
-    const wy = 575 + hash(i, 13, 4) * 70 + Math.sin(t / 700 + i * 2.3) * 2;
+    const wy = 598 + hash(i, 13, 4) * 52 + Math.sin(t / 700 + i * 2.3) * 2;
     const len = 16 + hash(i, 5, 6) * 34;
     ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + len / 2, wy - 3, wx + len, wy); ctx.stroke();
   }
@@ -168,7 +171,7 @@ function drawBackdrop(ctx, t) {
   for (let i = 0; i < 42; i++) {
     const tw = 0.5 + 0.5 * Math.sin(t / 380 + i * 2.9);
     if (tw < 0.35) continue;
-    const wx = 200 + hash(i, 17, 3) * 930, wy = 565 + hash(i, 19, 4) * 80;
+    const wx = 200 + hash(i, 17, 3) * 930, wy = 592 + hash(i, 19, 4) * 58;
     ctx.strokeStyle = `rgba(215,250,240,${(0.5 * tw).toFixed(3)})`;
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 7 + hash(i, 5, 6) * 13, wy); ctx.stroke();
@@ -332,7 +335,7 @@ function isPath(x, y) {
   return (x === 6 && (y === 4 || y === 5 || y === 8 || y === 9))
     || (y === 10 && x >= 3 && x <= 8);
 }
-// visual zones (sim only knows height + water): blue-slate roof on the
+// visual zones (sim only knows height + water): lavender-slate roof on the
 // Warden's platform, grey ruin stone west/back, grass banks front.
 const isRoof = (x, y) => tileHeight(x, y) === 3 && x >= 4;
 const isBridge = (x, y) => x === 6 && (y === 6 || y === 7);
@@ -434,23 +437,43 @@ function drawCliffFace(ctx, sx, sy, side, depth, h, x, y) {
     ctx.fill();
     ctx.strokeStyle = 'rgba(24,40,20,0.45)'; ctx.lineWidth = 1.3; ctx.stroke();
   }
+  if (depth > 12) { // dark stone side, 13px: the drop reads in one second
+    const band = [[ex, sy], [sx, sy + TH / 2], [sx, sy + TH / 2 + 13], [ex, sy + 13]];
+    const bgr = ctx.createLinearGradient(0, sy, 0, sy + TH / 2 + 13);
+    bgr.addColorStop(0, 'rgba(10,8,22,0.66)');
+    bgr.addColorStop(0.72, 'rgba(10,8,22,0.5)');
+    bgr.addColorStop(1, 'rgba(10,8,22,0.16)');
+    ctx.beginPath();
+    band.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath(); ctx.fillStyle = bgr; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(ex, sy + 13); ctx.lineTo(sx, sy + TH / 2 + 13);
+    ctx.strokeStyle = 'rgba(8,6,18,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
   ctx.beginPath();
   pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
   ctx.closePath();
   ctx.strokeStyle = 'rgba(22,16,28,0.4)'; ctx.lineWidth = 1.3; ctx.stroke();
   // warm rim along the top edge of the face
   ctx.beginPath(); ctx.moveTo(ex, sy); ctx.lineTo(sx, sy + TH / 2);
-  ctx.strokeStyle = 'rgba(255,236,200,0.35)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,240,210,0.6)'; ctx.lineWidth = 2; ctx.stroke();
 }
 function drawSteps(ctx, sx, sy, side) {
-  // stone steps carved into a cliff face (the stair itself)
+  // pale stone stair decal carved into the cliff face at a real climb
+  // point, gold chevrons pointing up-slope so the route reads instantly
   for (let i = 0; i < 3; i++) {
     const f = i / 3;
     const cxp = sx + side * (TW / 4) * (1 - f * 0.7);
-    const cyp = sy + TH / 4 + i * 8;
-    poly(ctx, [[cxp - 14, cyp], [cxp, cyp - 7], [cxp + 14, cyp], [cxp, cyp + 7]], i % 2 ? '#9aa1ae' : '#aab1bd', true);
-    poly(ctx, [[cxp - 14, cyp], [cxp, cyp + 7], [cxp, cyp + 11], [cxp - 14, cyp + 4]], '#6d7484');
-    poly(ctx, [[cxp + 14, cyp], [cxp, cyp + 7], [cxp, cyp + 11], [cxp + 14, cyp + 4]], '#565e6e');
+    const cyp = sy + TH / 4 + 3 + i * 9;
+    poly(ctx, [[cxp - 17, cyp], [cxp, cyp - 8.5], [cxp + 17, cyp], [cxp, cyp + 8.5]], i % 2 ? '#c3cad4' : '#d6dce5', true);
+    poly(ctx, [[cxp - 17, cyp], [cxp, cyp + 8.5], [cxp, cyp + 13], [cxp - 17, cyp + 4.5]], '#79818f');
+    poly(ctx, [[cxp + 17, cyp], [cxp, cyp + 8.5], [cxp, cyp + 13], [cxp + 17, cyp + 4.5]], '#565e6e');
+  }
+  const gx = sx + side * TW / 5, gy = sy + TH / 4 - 4;
+  ctx.strokeStyle = '#ffd23d'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const dy of [0, 8]) {
+    ctx.beginPath();
+    ctx.moveTo(gx - 8, gy + dy + 4); ctx.lineTo(gx, gy + dy - 3); ctx.lineTo(gx + 8, gy + dy + 4);
+    ctx.stroke();
   }
 }
 function drawTileTop(ctx, x, y, sx, sy, t) {
@@ -462,16 +485,16 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
   diamond(ctx, sx, sy);
   { // diagonal multi-stop gradient: lit back corner -> shaded front vertex
     const tg = ctx.createLinearGradient(sx - TW / 2, sy - TH / 2, sx + TW / 2, sy + TH / 2);
-    if (water) { // deep canal blue, brighter than the dusk sea around it
-      tg.addColorStop(0, '#3f96d4'); tg.addColorStop(0.45, '#2a74b4');
-      tg.addColorStop(0.78, '#1d5a94'); tg.addColorStop(1, '#144270');
+    if (water) { // dark navy canal: move outlines / roof must never merge into it
+      tg.addColorStop(0, '#26537f'); tg.addColorStop(0.45, '#1a4066');
+      tg.addColorStop(0.78, '#122f4f'); tg.addColorStop(1, '#0a213c');
     } else if (bridge) {
       const b2 = (x + y) % 2;
       tg.addColorStop(0, b2 ? '#b4bac4' : '#c2c8d1'); tg.addColorStop(0.55, '#99a1ad'); tg.addColorStop(1, '#767f8d');
-    } else if (roof) { // blue slate roof platform
+    } else if (roof) { // lavender-slate roof: pale violet-grey, never canal navy
       const b2 = (x + y) % 2;
-      tg.addColorStop(0, b2 ? '#3f66b4' : '#4870bc'); tg.addColorStop(0.55, b2 ? '#30539c' : '#385ca6');
-      tg.addColorStop(1, '#223e7c');
+      tg.addColorStop(0, b2 ? '#8388c2' : '#8f94ca'); tg.addColorStop(0.55, b2 ? '#666ca8' : '#7176b2');
+      tg.addColorStop(1, '#454a80');
     } else if (stone) { // grey ruin paving
       const b2 = (x + y) % 2;
       tg.addColorStop(0, b2 ? '#aeb6c2' : '#bcc2cd'); tg.addColorStop(0.55, b2 ? '#969daa' : '#a3aab6');
@@ -490,8 +513,8 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
   diamond(ctx, sx, sy);
   ctx.clip();
   if (water) {
-    ctx.strokeStyle = 'rgba(205,240,255,0.85)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(150,205,245,0.38)'; // fine flow lines only
+    ctx.lineWidth = 1.6;
     for (let i = 0; i < 3; i++) {
       const wy = sy - 9 + i * 9 + Math.sin(t / 520 + x * 1.4 + i * 2.1) * 1.8;
       ctx.beginPath();
@@ -501,8 +524,8 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
       ctx.stroke();
     }
     // foam where the canal meets a bank or the bridge
-    ctx.strokeStyle = 'rgba(235,250,255,0.75)';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgba(220,242,255,0.5)';
+    ctx.lineWidth = 2.2;
     if (y === 6) { ctx.beginPath(); ctx.moveTo(sx - TW / 2, sy); ctx.lineTo(sx, sy - TH / 2); ctx.lineTo(sx + TW / 2, sy); ctx.stroke(); }
     if (y === 7) { ctx.beginPath(); ctx.moveTo(sx - TW / 2, sy); ctx.lineTo(sx, sy + TH / 2); ctx.lineTo(sx + TW / 2, sy); ctx.stroke(); }
     if (x === 5 || x === 7) { // foam against the bridge piers
@@ -530,7 +553,7 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
       const tw = 0.5 + 0.5 * Math.sin(t / 340 + x * 2.2 + y * 1.3 + i * 2.6);
       if (tw < 0.4) continue;
       const gx = sx + (hash(x, y, i + 34) - 0.5) * 48, gy = sy + (hash(y, x, i + 35) - 0.5) * 24;
-      ctx.strokeStyle = `rgba(225,248,255,${(0.75 * tw).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(210,240,255,${(0.42 * tw).toFixed(3)})`;
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 5 + tw * 7, gy - 1.4); ctx.stroke();
     }
@@ -551,7 +574,7 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
     ctx.beginPath(); ctx.ellipse(sx - 9, sy - 5, 20, 9, -0.4, 0, Math.PI * 2); ctx.fill();
   } else if (roof) {
     // slate shingle rows parallel to both iso edges + ridge highlight
-    ctx.strokeStyle = 'rgba(18,32,66,0.65)';
+    ctx.strokeStyle = 'rgba(30,28,72,0.72)';
     ctx.lineWidth = 1.8;
     for (const f of [-0.5, 0, 0.5]) {
       ctx.beginPath();
@@ -563,13 +586,13 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
       ctx.lineTo(sx + f * TW / 2 + TW / 4, sy - f * TH / 2 + TH / 4);
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(190,215,255,0.4)';
+    ctx.strokeStyle = 'rgba(238,238,255,0.55)';
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(sx - TW / 4, sy - TH / 4 + 3); ctx.lineTo(sx + TW / 4, sy + TH / 4 + 3); ctx.stroke();
     for (let i = 0; i < 6; i++) { // moss + slipped slates
       const px = sx + (hash(x, y, i + 62) - 0.5) * 56;
       const py = sy + (hash(y, x, i + 63) - 0.5) * 26;
-      ctx.fillStyle = i % 2 ? 'rgba(92,148,72,0.42)' : 'rgba(24,40,80,0.4)';
+      ctx.fillStyle = i % 2 ? 'rgba(92,148,72,0.42)' : 'rgba(40,38,92,0.42)';
       ctx.beginPath(); ctx.ellipse(px, py, 3.4, 1.8, 0, 0, Math.PI * 2); ctx.fill();
     }
   } else if (stone) {
@@ -664,8 +687,9 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
   ctx.strokeStyle = 'rgba(20,16,28,0.42)';
   ctx.beginPath(); ctx.moveTo(sx - TW / 2, sy); ctx.lineTo(sx, sy + TH / 2); ctx.lineTo(sx + TW / 2, sy); ctx.stroke();
 }
-const STAIRS_L = new Set(['6,3', '2,3', '9,2', '6,7', '3,9', '10,9', '1,4', '11,5']);
-const STAIRS_R = new Set(['8,0', '10,1', '3,4', '9,4', '2,8', '9,8']);
+// only tiles whose front neighbour is exactly one level lower (verified)
+const STAIRS_L = new Set(['4,2', '8,2', '2,3', '6,3', '11,5', '6,7', '3,9', '10,9']);
+const STAIRS_R = new Set(['8,0', '5,2', '10,1', '4,4', '9,4', '10,8']);
 function drawBridgeParapets(ctx, sx, sy, y) {
   // low stone rails along both long edges of the bridge span, broken
   // where the span meets the banks so units read as walking through
@@ -688,7 +712,7 @@ function drawBridgeParapets(ctx, sx, sy, y) {
     poly(ctx, [[sx - 12, sy + TH / 2 - 2], [sx + 12, sy + TH / 2 - 2], [sx + 9, sy + TH / 2 + 16], [sx - 9, sy + TH / 2 + 16]], '#5d6575', true);
   }
 }
-function drawTile(ctx, state, x, y, t, highlights) {
+function drawTile(ctx, state, x, y, t) {
   const h = tileHeight(x, y);
   const { sx, sy } = isoToScreen(x, y);
   const dropL = y + 1 < GRID_H ? h - tileHeight(x, y + 1) : null;
@@ -702,17 +726,25 @@ function drawTile(ctx, state, x, y, t, highlights) {
   if (STAIRS_R.has(key(x, y)) && dropR === 1) drawSteps(ctx, sx, sy, 1);
   drawTileTop(ctx, x, y, sx, sy, t);
   if (isBridge(x, y)) drawBridgeParapets(ctx, sx, sy, y);
-  const hl = highlights.get(key(x, y));
+}
+function drawHighlight(ctx, x, y, hl) {
+  const { sx, sy } = isoToScreen(x, y);
   if (hl) {
     diamond(ctx, sx, sy, TW - 5, TH - 3);
     ctx.fillStyle = hl.fill;
     ctx.fill();
     ctx.strokeStyle = hl.border;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = hl.dot ? 3.8 : 3;
     ctx.stroke();
+    if (hl.dot) { // dark under-stroke so cyan pops on grass, stone and navy alike
+      diamond(ctx, sx, sy, TW - 1, TH - 1);
+      ctx.strokeStyle = 'rgba(6,24,38,0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
     if (hl.stripes) {
       // Tolling Doom hazard stripes: dark maroon bands on saturated orange,
-      // nothing like the flat blue move tiles or the solid red attack tiles.
+      // nothing like the cyan move outlines or the solid red attack tiles.
       ctx.save();
       diamond(ctx, sx, sy, TW - 5, TH - 3);
       ctx.clip();
@@ -735,10 +767,17 @@ function drawTile(ctx, state, x, y, t, highlights) {
       ctx.restore();
       outlinedText(ctx, '!', sx, sy - 2, 24, '#fff3c4');
     }
-    if (hl.dot) {
+    if (hl.dot) { // cyan centre pip: the move marker, no filled tile
       ctx.beginPath();
-      ctx.ellipse(sx, sy, 6, 3.4, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.ellipse(sx, sy, 7.5, 4.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#3ee6ff';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(8,30,44,0.9)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 2.6, 1.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#eaffff';
       ctx.fill();
     }
     if (hl.cross) {
@@ -751,6 +790,32 @@ function drawTile(ctx, state, x, y, t, highlights) {
       ctx.moveTo(sx - r, sy + r / 2); ctx.lineTo(sx - r / 2, sy + r / 2); ctx.lineTo(sx - r / 2, sy + r);
       ctx.moveTo(sx + r, sy + r / 2); ctx.lineTo(sx + r / 2, sy + r / 2); ctx.lineTo(sx + r / 2, sy + r);
       ctx.stroke();
+    }
+  }
+}
+
+// Cast shadow each raised tile throws onto the lower tile in front of it:
+// a dark strip hugging the shared edge, drawn after all tile tops (so the
+// lower tile cannot paint over it) and before highlights/units.
+function drawHeightShadows(ctx) {
+  for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) {
+    const h = tileHeight(x, y);
+    const { sx, sy } = isoToScreen(x, y);
+    const strip = (ax, ay, bx, by, cx, cy, drop) => {
+      const a2 = [ax + (cx - ax) * 0.5, ay + (cy - ay) * 0.5];
+      const b2 = [bx + (cx - bx) * 0.5, by + (cy - by) * 0.5];
+      const g = ctx.createLinearGradient((ax + bx) / 2, (ay + by) / 2, (a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2);
+      g.addColorStop(0, `rgba(5,4,16,${drop >= 2 ? 0.52 : 0.4})`);
+      g.addColorStop(1, 'rgba(5,4,16,0)');
+      poly(ctx, [[ax, ay], [bx, by], b2, a2], g);
+    };
+    if (y + 1 < GRID_H && h > tileHeight(x, y + 1)) {
+      const drop = h - tileHeight(x, y + 1), dy = drop * HS;
+      strip(sx - TW / 2, sy + dy, sx, sy + TH / 2 + dy, sx - TW / 2, sy + TH / 2 + dy, drop);
+    }
+    if (x + 1 < GRID_W && h > tileHeight(x + 1, y)) {
+      const drop = h - tileHeight(x + 1, y), dy = drop * HS;
+      strip(sx, sy + TH / 2 + dy, sx + TW / 2, sy + dy, sx + TW / 2, sy + TH / 2 + dy, drop);
     }
   }
 }
@@ -970,8 +1035,8 @@ const PROPS = [
   { x: 11, y: 8, dx: 26, dy: 2, kind: 'round' },
   { x: 0, y: 9, dx: -22, dy: 4, kind: 'bush' },
   { x: 12, y: 9, dx: 22, dy: 4, kind: 'bush' },
-  { x: 0, y: 10, dx: -20, dy: 4, kind: 'banner' },
-  { x: 12, y: 10, dx: 20, dy: 4, kind: 'banner' },
+  { x: 0, y: 10, dx: -8, dy: 4, kind: 'banner' },
+  { x: 12, y: 10, dx: 4, dy: 4, kind: 'banner' },
   { x: 4, y: 2, dx: -26, dy: -2, kind: 'torch' },
   { x: 8, y: 2, dx: 26, dy: -2, kind: 'torch' },
   { x: 3, y: 8, dx: 26, dy: 6, kind: 'bush' },
@@ -998,7 +1063,7 @@ function drawPropsFor(ctx, s, t) {
   }
 }
 // sprite heights at BOARD_SCALE + HP-bar gap; heroes 1.18x on board (art.js)
-const HEAD_TOP = { boss: 110, mage: 100, knight: 93, husk: 78, archer: 90, acolyte: 80, cleric: 90 };
+const HEAD_TOP = { boss: 118, mage: 108, knight: 100, husk: 84, archer: 97, acolyte: 86, cleric: 97 };
 function hpBar(ctx, unit, sx, sy, w) {
   const frac = Math.max(0, unit.hp / unit.maxHp);
   ctx.fillStyle = 'rgba(14,10,22,0.92)';
@@ -1038,7 +1103,7 @@ export function buildHighlights(state, view) {
       if (!unit.moved) {
         for (const tile of reachableTiles(state, unit).values()) {
           if (!hl.has(key(tile.x, tile.y))) {
-            hl.set(key(tile.x, tile.y), { fill: 'rgba(30,110,255,0.55)', border: '#ffffff', dot: true });
+            hl.set(key(tile.x, tile.y), { fill: 'rgba(62,230,255,0.10)', border: '#3ee6ff', dot: true });
           }
         }
       }
@@ -1131,8 +1196,8 @@ function tiltStrip(ctx, y0, y1, fadeFromTop) {
   ctx.drawImage(maskCanvas, 0, y0);
 }
 function postFX(ctx) {
-  tiltStrip(ctx, 58, 132, true);   // far edge (tower tops) softens
-  tiltStrip(ctx, 556, 652, false); // near edge (cliff foot / sea) softens
+  tiltStrip(ctx, 58, 118, true);   // far edge (tower tops) softens
+  tiltStrip(ctx, 602, 652, false); // near edge (cliff foot / sea) softens
   const fog = ctx.createLinearGradient(0, 58, 0, 320); // depth fog, far side
   fog.addColorStop(0, 'rgba(158,170,222,0.20)');
   fog.addColorStop(0.55, 'rgba(158,170,222,0.07)');
@@ -1218,8 +1283,13 @@ function drawScene(ctx, state, view, t) {
       for (let x = 0; x < GRID_W; x++) {
         const y = s - x;
         if (y < 0 || y >= GRID_H) continue;
-        drawTile(c, state, x, y, t, highlights);
+        drawTile(c, state, x, y, t);
       }
+    }
+    drawHeightShadows(c);
+    for (const [k, hl] of highlights) {
+      const [hx, hy] = k.split(',').map(Number);
+      drawHighlight(c, hx, hy, hl);
     }
   }
   ctx.save();
@@ -1264,8 +1334,8 @@ function drawScene(ctx, state, view, t) {
         ctx.lineWidth = 4.2;
         ctx.stroke();
       }
-      drawBaseDisc(ctx, u, sx, sy, 0.82);
-      drawFacingArrow(ctx, u, sx, sy, 0.82);
+      drawBaseDisc(ctx, u, sx, sy, 0.90);
+      drawFacingArrow(ctx, u, sx, sy, 0.90);
       drawUnit(ctx, u, sx, sy + 6, BOARD_SCALE, t, { ...view, board: true });
       // HP bars are drawn in a final pass below: inside this diagonal loop
       // a bar could be painted over by a front unit, a prop, or the
@@ -1295,8 +1365,8 @@ function drawScene(ctx, state, view, t) {
     .sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.y - b.y);
   for (const u of markers) {
     const { sx, sy } = posOf(u);
-    drawBaseRingFront(ctx, u, sx, sy, 0.82);
-    drawFacingArrow(ctx, u, sx, sy, 0.82);
+    drawBaseRingFront(ctx, u, sx, sy, 0.90);
+    drawFacingArrow(ctx, u, sx, sy, 0.90);
   }
   for (const u of markers) {
     const { sx, sy } = posOf(u);
@@ -1408,7 +1478,7 @@ function drawLeftPanel(ctx, state, view, buttons, t) {
     unit ? 'A · ' + (unit.acted ? 'already acted' : unit.abilityCd > 0 ? 'cooling down' : 'click a lit target') : '',
     partyTurn && !unit.acted && unit.abilityCd === 0, view.mode === 'ability' ? 'rgba(139,95,214,0.95)' : 'rgba(95,63,168,0.92)');
   button(ctx, buttons, 'wait', 16, 390, 134, 46, 'WAIT', 'W · return sooner', partyTurn, 'rgba(46,110,84,0.92)');
-  text(ctx, 'Blue tile = move', cxp, 452, 12.5, '#bfe0ff', 'center', '700', 'Arial, sans-serif');
+  text(ctx, 'Cyan outline = move', cxp, 452, 12.5, '#8ff2ff', 'center', '700', 'Arial, sans-serif');
   text(ctx, 'Red foe = attack', cxp, 472, 12.5, '#ffb3ab', 'center', '700', 'Arial, sans-serif');
   text(ctx, 'Striped = blast zone', cxp, 492, 12, '#ffb03d', 'center', '900', 'Arial, sans-serif');
   text(ctx, 'Arrows set facing', cxp, 512, 12.5, '#ffe9a8', 'center', '700', 'Arial, sans-serif');
@@ -1482,7 +1552,7 @@ function drawHelp(ctx) {
     'One wide causeway, four heights, a flooded canal, one stone bridge.',
     'Your four climbers act in speed order — watch the ribbon.',
     '',
-    'CLICK a blue tile to move (climbing and flood cost extra).',
+    'CLICK a cyan-outlined tile to move (climbing and flood cost extra).',
     'CLICK a red foe to attack. A = ability, W = Wait (sooner return).',
     'Arrow keys set facing; the gold arrow under a unit shows it.',
     '',
