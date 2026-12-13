@@ -1,31 +1,12 @@
-// art.js — chibi layered canvas units, FFT-diorama proportions: big head,
-// short layered body, oversized readable weapon, dark outline, contact
-// shadow. Every job reads by silhouette + colour; the Warden is a giant
-// in a bell helm. 100% original procedural art.
-const INK = '#17101f';
+// art.js — chibi painterly canvas units: head ~40% of height, layered
+// bezier forms, soft 3-tone shading (base / shadow side / top-left
+// highlight) + warm rim light, thin dark-brown outline, oversized job
+// weapon, tiny boots. Silhouette + team colour read at thumbnail size;
+// the Bell Warden looms larger than everyone. 100% original procedural
+// art — proportions and technique only, no copied characters or assets.
+const INK = 'rgba(58,34,22,0.92)'; // soft dark-brown outline, never black
+const GOLD = '#e9b949', GOLD_HI = '#ffe9a8', GOLD_LO = '#a87c2a';
 
-function poly(ctx, pts, fill, stroke = true, lw = 2.7) {
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) { ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); }
-}
-function ell(ctx, x, y, rx, ry, fill, stroke = true) {
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) { ctx.strokeStyle = INK; ctx.lineWidth = 2.7; ctx.stroke(); }
-}
-function limb(ctx, x1, y1, x2, y2, w, color) {
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-  ctx.strokeStyle = INK; ctx.lineWidth = w + 3.6; ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
-}
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   const r = Math.min(255, Math.round(((n >> 16) & 255) * f));
@@ -33,242 +14,490 @@ function shade(hex, f) {
   const b = Math.min(255, Math.round((n & 255) * f));
   return `rgb(${r},${g},${b})`;
 }
-// big chibi head: face, hair cap with fringe, eyes (or hair back when away)
-function head(ctx, skin, hair, away, opts = {}) {
-  ell(ctx, 0, -72, 16.5, 15.5, skin); // face
-  if (away) {
-    // back of head: hair mass covering the whole skull
-    poly(ctx, [[-16, -66], [-17, -84], [-8, -93], [6, -94], [15, -86], [16, -64], [9, -58], [4, -66], [-3, -58], [-9, -66]], hair);
-    poly(ctx, [[-16, -66], [-17, -84], [-8, -93], [-2, -94], [-3, -62], [-9, -66]], shade(hair.startsWith('#') ? hair : '#7a4a2b', 1.18), false);
-  } else {
-    // side hair locks
-    poly(ctx, [[-17, -84], [-11, -88], [-12, -60], [-18, -56]], hair);
-    poly(ctx, [[17, -84], [11, -88], [12, -60], [18, -56]], hair);
-    // fringe with points
-    poly(ctx, [[-16, -80], [-13, -92], [-4, -96], [7, -95], [15, -88], [16, -79], [9, -84], [4, -78], [-2, -85], [-8, -78], [-13, -84]], hair);
-    poly(ctx, [[-13, -90], [-4, -95], [3, -94], [-3, -86], [-10, -85]], shade(hair.startsWith('#') ? hair : '#7a4a2b', 1.25), false);
-    // eyes + brows + mouth + blush
-    ell(ctx, -6, -71, 2.1, 3.1, opts.eye || INK, false);
-    ell(ctx, 6, -71, 2.1, 3.1, opts.eye || INK, false);
-    ell(ctx, -6.7, -72.2, 0.8, 1.1, '#fff', false);
-    ell(ctx, 5.3, -72.2, 0.8, 1.1, '#fff', false);
-    ctx.strokeStyle = 'rgba(90,50,30,0.8)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-2.5, -63); ctx.quadraticCurveTo(0, -61.6, 2.5, -63); ctx.stroke();
-    ell(ctx, -11, -65, 3.4, 2, 'rgba(244,140,120,0.4)', false);
-    ell(ctx, 11, -65, 3.4, 2, 'rgba(244,140,120,0.4)', false);
+// smooth closed path through points (midpoint quadratics = painterly blobs)
+function blobPath(ctx, pts) {
+  const n = pts.length;
+  ctx.beginPath();
+  let mx = (pts[0][0] + pts[n - 1][0]) / 2, my = (pts[0][1] + pts[n - 1][1]) / 2;
+  ctx.moveTo(mx, my);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = pts[i], [nx, ny] = pts[(i + 1) % n];
+    ctx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
+  }
+  ctx.closePath();
+}
+// one painterly form: base fill, clipped shadow side + highlight, outline
+function form(ctx, pts, base, o = {}) {
+  blobPath(ctx, pts);
+  ctx.fillStyle = base; ctx.fill();
+  if (base.startsWith('#') && o.flat !== true) {
+    ctx.save(); blobPath(ctx, pts); ctx.clip();
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const [x, y] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+    const w = maxX - minX, h = maxY - minY;
+    ctx.globalAlpha = o.shA ?? 0.5; // shadow mass on the right / lower side
+    ctx.beginPath(); ctx.ellipse(maxX - w * 0.08, minY + h * 0.62, w * 0.52, h * 0.62, 0.35, 0, 7);
+    ctx.fillStyle = shade(base, o.sh ?? 0.72); ctx.fill();
+    ctx.globalAlpha = o.hiA ?? 0.55; // soft top-left highlight
+    ctx.beginPath(); ctx.ellipse(minX + w * 0.3, minY + h * 0.22, w * 0.42, h * 0.34, -0.4, 0, 7);
+    ctx.fillStyle = shade(base, o.hi ?? 1.28); ctx.fill();
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  if (o.stroke !== false) {
+    blobPath(ctx, pts);
+    ctx.strokeStyle = o.ink || INK; ctx.lineWidth = o.lw ?? 1.7;
+    ctx.lineJoin = 'round'; ctx.stroke();
+  }
+  if (o.rim) { // warm rim light along the lit (left) edge
+    ctx.beginPath();
+    const rp = o.rim;
+    ctx.moveTo(rp[0][0], rp[0][1]);
+    for (let i = 1; i < rp.length - 1; i++) ctx.quadraticCurveTo(rp[i][0], rp[i][1], (rp[i][0] + rp[i + 1][0]) / 2, (rp[i][1] + rp[i + 1][1]) / 2);
+    ctx.lineTo(rp[rp.length - 1][0], rp[rp.length - 1][1]);
+    ctx.strokeStyle = 'rgba(255,224,170,0.75)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.stroke();
   }
 }
-function boots(ctx, color) {
-  poly(ctx, [[-15, -2], [-3, -2], [-4, -16], [-14, -16]], shade(color, 0.8));
-  poly(ctx, [[3, -2], [15, -2], [14, -16], [4, -16]], color);
-  poly(ctx, [[-16, -2], [-2, -2], [-2, -7], [-16, -7]], shade(color, 0.55), false);
-  poly(ctx, [[2, -2], [16, -2], [16, -7], [2, -7]], shade(color, 0.65), false);
+function ell(ctx, x, y, rx, ry, fill, o = {}) {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, o.rot || 0, 0, 7);
+  ctx.fillStyle = fill; ctx.fill();
+  if (fill.startsWith('#') && o.flat !== true) {
+    ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx, ry, o.rot || 0, 0, 7); ctx.clip();
+    ctx.globalAlpha = 0.45;
+    ctx.beginPath(); ctx.ellipse(x + rx * 0.55, y + ry * 0.45, rx * 0.85, ry * 0.9, 0, 0, 7);
+    ctx.fillStyle = shade(fill, 0.74); ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.ellipse(x - rx * 0.35, y - ry * 0.45, rx * 0.6, ry * 0.5, -0.4, 0, 7);
+    ctx.fillStyle = shade(fill, 1.3); ctx.fill();
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  if (o.stroke !== false) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, o.rot || 0, 0, 7); ctx.strokeStyle = INK; ctx.lineWidth = o.lw ?? 1.7; ctx.stroke(); }
 }
-function cape(ctx, color, sway) {
-  poly(ctx, [[-14, -56], [14, -56], [20 + sway, -8], [8, -14], [0, -7], [-9, -14], [-20 + sway, -8]], shade(color, 0.72));
-  poly(ctx, [[-14, -56], [0, -56], [-2, -10], [-9, -14], [-20 + sway, -8]], shade(color, 0.88), false);
+// tapered sleeve/arm: brown under-stroke, colour, thin top highlight
+function limb(ctx, x1, y1, x2, y2, w, color) {
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.strokeStyle = INK; ctx.lineWidth = w + 2.6; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+  if (color.startsWith('#')) {
+    ctx.beginPath(); ctx.moveTo(x1 - w * 0.18, y1 - w * 0.22); ctx.lineTo(x2 - w * 0.18, y2 - w * 0.22);
+    ctx.strokeStyle = shade(color, 1.3); ctx.globalAlpha = 0.55; ctx.lineWidth = w * 0.34; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+function line(ctx, pts, color, w = 1.5, alpha = 1) {
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length - 1; i++) ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+  ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+  ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke(); ctx.globalAlpha = 1;
+}
+function gem(ctx, x, y, r, color) {
+  form(ctx, [[x, y - r], [x + r * 0.72, y], [x, y + r], [x - r * 0.72, y]], color, { lw: 1.3 });
+  ell(ctx, x - r * 0.22, y - r * 0.3, r * 0.2, r * 0.3, 'rgba(255,255,255,0.85)', { stroke: false, flat: true });
+}
+function star(ctx, x, y, r, color) {
+  form(ctx, [[x, y - r], [x + r * 0.28, y - r * 0.28], [x + r, y], [x + r * 0.28, y + r * 0.28], [x, y + r], [x - r * 0.28, y + r * 0.28], [x - r, y], [x - r * 0.28, y - r * 0.28]], color, { stroke: false, flat: true });
+}
+
+// ---- shared body parts (unit space: feet y=0, head centre y=-80) ----
+function boots(ctx, color, o = {}) {
+  for (const sgn of [-1, 1]) {
+    const x = sgn * 9.5;
+    form(ctx, [[x - 7, -13], [x + 6, -13], [x + 8.5, -4], [x + 9, -0.5], [x - 7.5, -0.5], [x - 8, -6]], sgn < 0 ? shade(color, 0.82) : color);
+    form(ctx, [[x - 7.6, -4.6], [x + 8.8, -4.6], [x + 9, -0.5], [x - 7.5, -0.5]], shade(color, 0.58), { stroke: false }); // sole shadow
+    form(ctx, [[x - 7.4, -13.4], [x + 6.4, -13.4], [x + 6.8, -9.6], [x - 7, -9.6]], o.cuff || shade(color, 1.22)); // cuff
+    if (o.trim) line(ctx, [[x - 7, -10.2], [x, -9.2], [x + 6.6, -10.2]], o.trim, 1.6);
+  }
+}
+function cape(ctx, color, sway, o = {}) {
+  const hem = o.long ? -4 : -12;
+  form(ctx, [[-15, -60], [15, -60], [23 + sway, hem - 8], [15 + sway * 0.6, hem + 3], [6, hem - 4], [-2, hem + 4], [-11, hem - 4], [-23 + sway, hem - 8]], shade(color, 0.8),
+    { rim: [[-15, -58], [-21 + sway * 0.5, -34], [-22 + sway, hem - 6]] });
+  form(ctx, [[-13, -58], [-2, -58], [-4, hem + 2], [-11, hem - 4], [-20 + sway, hem - 7]], shade(color, 1.02), { stroke: false, hiA: 0.35 });
+  line(ctx, [[4, -56], [7 + sway * 0.5, -34], [8 + sway * 0.7, hem - 2]], shade(color, 0.55), 1.6, 0.7); // fold
+  if (o.trim) line(ctx, [[-21 + sway, hem - 5], [-11, hem - 1], [-2, hem + 6], [6, hem - 1], [15 + sway * 0.6, hem + 5], [22 + sway, hem - 5]], o.trim, 2, 0.9);
+}
+// cape panel over the torso when facing away (FFT back view = mostly cape)
+function backCape(ctx, color, sway, o = {}) {
+  const top = o.top ?? -62, hem = o.hem ?? -10, w = o.w ?? 20;
+  form(ctx, [[-w + 4, top], [w - 4, top], [w + sway * 0.6, hem - 6], [w * 0.55, hem + 3], [0, hem - 3], [-w * 0.55, hem + 3], [-w + sway * 0.6, hem - 6]], color,
+    { rim: [[-w + 3, top + 6], [-w + 1 + sway * 0.4, (top + hem) / 2], [-w + 2 + sway * 0.6, hem - 4]] });
+  line(ctx, [[-w * 0.4, top + 4], [-w * 0.45 + sway * 0.4, hem - 2]], shade(color, 0.6), 1.8, 0.75);
+  line(ctx, [[w * 0.35, top + 4], [w * 0.42 + sway * 0.5, hem - 2]], shade(color, 0.6), 1.8, 0.75);
+  if (o.trim) line(ctx, [[-w + 2 + sway * 0.6, hem - 4], [-w * 0.55, hem + 4.5], [0, hem - 1.5], [w * 0.55, hem + 4.5], [w - 2 + sway * 0.6, hem - 4]], o.trim, 2.2, 0.95);
+  if (o.emblem) star(ctx, 0, (top + hem) / 2 - 4, 6, o.emblem);
+}
+// big chibi head: round face, layered scalloped fringe, long side locks,
+// tiny dot eyes; full hair mass + strand curves when facing away.
+function head(ctx, skin, hair, away, o = {}) {
+  const hy = o.y ?? -80;
+  if (!away && o.backHair !== false) // hair mass behind shoulders
+    form(ctx, [[-19, hy - 8], [-13, hy - 19], [0, hy - 22], [13, hy - 19], [19, hy - 8], [20, hy + 14], [14, hy + (o.lock ?? 22)], [8, hy + 12], [-8, hy + 12], [-14, hy + (o.lock ?? 22)], [-20, hy + 14]], shade(hair, 0.82));
+  ell(ctx, 0, hy, 17.5, 16.5, skin); // face
+  ell(ctx, 0, hy + 9, 11, 8, shade(skin, 0.94), { stroke: false, flat: true }); // soft jaw shade
+  if (away) {
+    form(ctx, [[-18, hy + 6], [-19, hy - 10], [-11, hy - 20], [2, hy - 22], [14, hy - 18], [19, hy - 6], [18, hy + 12], [12, hy + (o.lock ?? 24)], [6, hy + 14], [0, hy + (o.lock ?? 24)], [-6, hy + 14], [-13, hy + (o.lock ?? 24)], [-18, hy + 12]], hair,
+      { rim: [[-17, hy - 8], [-18, hy + 6], [-16, hy + 16]] });
+    for (const dx of [-11, -4, 4, 11]) line(ctx, [[dx, hy - 17], [dx * 1.25, hy - 2], [dx * 1.15, hy + 15]], shade(hair, 0.68), 1.5, 0.65);
+    line(ctx, [[-13, hy - 14], [-5, hy - 19], [4, hy - 18]], shade(hair, 1.35), 2.6, 0.8); // shine band
+    return;
+  }
+  // side locks, tapered, over the shoulders
+  for (const sgn of [-1, 1]) {
+    form(ctx, [[sgn * 12, hy - 15], [sgn * 19, hy - 10], [sgn * 19.5, hy + 8], [sgn * 16, hy + (o.lock ?? 22)], [sgn * 12.5, hy + 10], [sgn * 13, hy - 6]], sgn < 0 ? shade(hair, 1.05) : hair);
+    line(ctx, [[sgn * 16.5, hy - 8], [sgn * 17, hy + 4], [sgn * 15.5, hy + 16]], shade(hair, 0.66), 1.4, 0.6);
+  }
+  // scalloped fringe: five overlapping locks
+  form(ctx, [[-17.5, hy - 6], [-16, hy - 16], [-7, hy - 21.5], [4, hy - 21.5], [14, hy - 18], [17.5, hy - 7], [12, hy - 12], [8.5, hy - 5.5], [4, hy - 12.5], [0, hy - 6], [-4.5, hy - 12.5], [-8.5, hy - 5.5], [-12.5, hy - 12]], hair,
+    { rim: [[-16, hy - 12], [-11, hy - 19], [-3, hy - 21]] });
+  line(ctx, [[-12, hy - 15.5], [-4, hy - 19], [5, hy - 18.5]], shade(hair, 1.38), 2.8, 0.85); // shine band
+  line(ctx, [[8, hy - 17], [13, hy - 13]], shade(hair, 0.7), 1.5, 0.6);
+  if (o.noFace) return;
+  // tiny face: dot eyes, mini brows, button mouth, blush
+  for (const sgn of [-1, 1]) {
+    ell(ctx, sgn * 6.2, hy + 3.5, 1.9, 2.9, o.eye || '#3a2418', { stroke: false, flat: true });
+    ell(ctx, sgn * 6.2 - 0.6, hy + 2.3, 0.75, 1.05, '#fff', { stroke: false, flat: true });
+    line(ctx, [[sgn * 3.6, hy - 1.6], [sgn * 6.4, hy - 2.4], [sgn * 9, hy - 1.8]], shade(hair, 0.75), 1.4, 0.85);
+    ell(ctx, sgn * 11.5, hy + 8.5, 3.6, 2.1, 'rgba(244,140,120,0.42)', { stroke: false, flat: true });
+  }
+  ell(ctx, 0, hy + 7.6, 1, 0.8, shade(skin, 0.82), { stroke: false, flat: true });
+  line(ctx, [[-2.4, hy + 11.4], [0, hy + 12.8], [2.4, hy + 11.4]], 'rgba(120,64,44,0.9)', 1.5);
+}
+function hand(ctx, x, y, skin, r = 4.4) { ell(ctx, x, y, r, r * 0.92, skin); }
+function pauldron(ctx, x, y, base, trim) {
+  form(ctx, [[x - 11, y + 6], [x - 11.5, y - 4], [x - 4, y - 10], [x + 6, y - 9.5], [x + 11.5, y - 2], [x + 10, y + 7], [x, y + 9.5]], base,
+    { rim: [[x - 10.5, y - 2], [x - 6, y - 8.5], [x + 1, y - 10]] });
+  form(ctx, [[x - 10.5, y + 3.5], [x + 10.5, y + 3.5], [x + 10, y + 8.5], [x, y + 11], [x - 10, y + 8.5]], shade(base, 0.8)); // lower plate
+  if (trim) line(ctx, [[x - 10, y + 4.6], [x, y + 7.4], [x + 10, y + 4.6]], trim, 1.8);
+  ell(ctx, x - 4.5, y - 5.5, 4.4, 2.8, 'rgba(255,255,255,0.5)', { stroke: false, flat: true, rot: -0.4 });
 }
 
 export function unitScale(unit) {
-  return unit.job === 'boss' ? 1.24 : 1.12;
+  return unit.job === 'boss' ? 1.22 : 1.1;
 }
 
 export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
   const s = scale * unitScale(unit);
   const flip = (unit.facing === 'N' || unit.facing === 'E') ? 1 : -1;
   const away = unit.facing === 'N' || unit.facing === 'E';
-  const bob = opts.still ? 0 : Math.sin(t / 420 + unit.id * 1.7) * 1.7;
+  const bob = opts.still ? 0 : Math.sin(t / 420 + unit.id * 1.7) * 1.6;
   const sway = opts.still ? 0 : Math.sin(t / 640 + unit.id * 2.1) * 2.4;
   const c = unit.color, a = unit.accent;
   ctx.save();
   ctx.translate(sx, sy);
-  ell(ctx, 0, 3, 30 * s, 10.5 * s, 'rgba(8,5,16,0.45)', false); // contact shadow
-  ell(ctx, 0, 3, 19 * s, 6.5 * s, 'rgba(8,5,16,0.35)', false);
+  ell(ctx, 0, 3.5, 31 * s, 10.5 * s, 'rgba(10,6,18,0.42)', { stroke: false, flat: true }); // contact shadow
+  ell(ctx, 0, 3.5, 19 * s, 6.5 * s, 'rgba(10,6,18,0.34)', { stroke: false, flat: true });
   ctx.scale(flip * s, s);
   ctx.translate(0, bob);
-  const skin = unit.side === 'party' ? '#f2c79b' : '#cfc0ab';
+  const skin = unit.side === 'party' ? '#f6cfA4' : '#cdbfa6';
+  const skinC = '#f6cfa4';
 
   if (unit.job === 'knight' || unit.job === 'husk') {
     const knight = unit.job === 'knight';
-    const armor = knight ? '#7d9cc4' : '#9a5a40';
-    const cloth = knight ? c : '#6e3b2a';
-    cape(ctx, knight ? '#a83232' : '#4a2c20', sway);
-    boots(ctx, knight ? '#4a5a74' : '#4c3423');
-    poly(ctx, [[-14, -14], [14, -14], [13, -30], [-13, -30]], shade(cloth, 0.85)); // faulds/skirt
-    poly(ctx, [[-14, -14], [0, -14], [0, -30], [-13, -30]], shade(cloth, 1.05), false);
-    poly(ctx, [[-17, -28], [17, -28], [15, -58], [-15, -58]], armor); // cuirass
-    poly(ctx, [[-17, -28], [0, -28], [0, -58], [-15, -58]], shade(armor, 1.22), false);
-    poly(ctx, [[-15, -58], [15, -58], [14, -50], [-14, -50]], shade(armor, 0.78), false); // chest shadow
-    poly(ctx, [[-17, -36], [17, -36], [16.5, -42], [-16.5, -42]], knight ? '#8a5a33' : '#3e2a1c', false); // belt
-    ell(ctx, 0, -39, 4, 3.4, a); // buckle
-    if (knight) { // tabard stripe + emblem
-      poly(ctx, [[-5, -58], [5, -58], [4, -28], [-4, -28]], '#e8e3d3', false);
-      poly(ctx, [[0, -55], [3.4, -49], [0, -43], [-3.4, -49]], a, false);
+    const armor = knight ? '#8fb0d9' : '#a5663f';
+    const cloth = knight ? '#2c5ea8' : '#6e3b2a';
+    cape(ctx, knight ? '#b23a3a' : '#4a2c20', sway, { trim: knight ? GOLD : null });
+    boots(ctx, knight ? '#54688a' : '#4c3423', { trim: knight ? GOLD : null });
+    // faulds: three layered skirt plates over the hips
+    for (let i = 0; i < 3; i++) {
+      const y = -27 + i * 6, w = 16.5 + i * 1.6;
+      form(ctx, [[-w, y - 6], [w, y - 6], [w - 1, y + 2.5], [0, y + 5], [-w + 1, y + 2.5]], shade(i % 2 ? cloth : armor, 0.92 - i * 0.05));
     }
-    ell(ctx, -18, -56, 10, 9, shade(armor, 0.88)); // pauldrons
-    ell(ctx, 18, -56, 10, 9, shade(armor, 1.02));
-    ell(ctx, -19, -59, 5, 3.6, shade(armor, 1.3), false);
-    ell(ctx, 17, -59, 5, 3.6, shade(armor, 1.35), false);
-    limb(ctx, 18, -54, 29, -40, 9, shade(armor, 0.9)); // sword arm
-    ell(ctx, 29, -40, 4.6, 4.6, skin); // hand
-    limb(ctx, 29, -40, 44, -72, 5.5, '#eef3fb'); // blade
-    limb(ctx, 32, -47, 44, -72, 1.8, '#aebfd6');
-    poly(ctx, [[22, -46], [33, -36], [29, -31], [18, -41]], a); // crossguard
-    if (knight) { // big heater shield
-      poly(ctx, [[-36, -66], [-14, -66], [-15, -36], [-25, -22], [-35, -36]], '#2c5ea8');
-      poly(ctx, [[-36, -66], [-25, -66], [-25, -22], [-35, -36]], '#3f7fd6', false);
-      poly(ctx, [[-32, -62], [-18, -62], [-19, -38], [-25, -28], [-31, -38]], a, false);
-      ell(ctx, -25, -50, 5, 5, '#ffe9a8');
-      poly(ctx, [[-25, -58], [-22.6, -50], [-25, -42], [-27.4, -50]], '#fff3c4', false);
-    } else { // husk axe + tattered arm
-      limb(ctx, -18, -54, -30, -40, 9, shade(armor, 0.82));
-      ell(ctx, -30, -40, 4.4, 4.4, skin);
-      limb(ctx, -30, -40, -42, -68, 4.6, '#6b4a2f');
-      poly(ctx, [[-54, -78], [-34, -72], [-36, -54], [-52, -56]], '#cfd6e2');
-      poly(ctx, [[-54, -78], [-44, -75], [-45, -57], [-52, -56]], '#eef3fb', false);
-    }
-    head(ctx, skin, knight ? '#6b4a2f' : '#3e2c20', away, knight ? {} : { eye: '#ffb03d' });
-    // helm band + crest / horns
-    poly(ctx, [[-17, -84], [17, -84], [16, -76], [-16, -76]], shade(armor, 1.05));
-    poly(ctx, [[-17, -84], [0, -84], [0, -76], [-16, -76]], shade(armor, 1.3), false);
+    // cuirass: rounded barrel chest, plate bands, gold trim
+    form(ctx, [[-17, -30], [-18.5, -48], [-14, -61], [0, -64], [14, -61], [18.5, -48], [17, -30], [0, -26.5]], armor,
+      { rim: [[-17.5, -44], [-15, -58], [-7, -63]] });
+    line(ctx, [[-17.6, -44], [0, -41.5], [17.6, -44]], shade(armor, 0.62), 1.7, 0.8); // plate seam
+    line(ctx, [[-16.8, -35], [0, -32.8], [16.8, -35]], shade(armor, 0.62), 1.6, 0.7);
     if (knight) {
-      poly(ctx, [[-4, -84], [4, -84], [14, -104], [4, -107], [-9, -99]], a); // plume
-      poly(ctx, [[-2, -85], [3, -85], [9, -100], [2, -101]], shade(a, 1.25), false);
+      form(ctx, [[-6, -63], [6, -63], [5, -30], [0, -27], [-5, -30]], '#f3ecd9', { hiA: 0.3 }); // tabard
+      line(ctx, [[-5.6, -62], [-4.6, -31]], GOLD, 1.7); line(ctx, [[5.6, -62], [4.6, -31]], GOLD, 1.7);
+      gem(ctx, 0, -50, 5.2, '#d64541');
+      star(ctx, 0, -39, 3.4, GOLD);
+    } else { // husk: dented chest, rust streaks, cracked emblem
+      line(ctx, [[-9, -58], [-6, -46], [-8, -36]], 'rgba(70,38,22,0.75)', 2.2);
+      line(ctx, [[10, -56], [7, -44]], 'rgba(70,38,22,0.6)', 1.8);
+      ell(ctx, -8, -52, 3.4, 2.6, shade(armor, 0.66), { stroke: false, flat: true });
+      gem(ctx, 0, -49, 4.4, '#5c3a2e');
+    }
+    form(ctx, [[-17.4, -33.5], [17.4, -33.5], [17, -27.5], [-17, -27.5]], knight ? '#7a4a2b' : '#3e2a1c', { hiA: 0.35 }); // belt
+    form(ctx, [[-4.6, -34], [4.6, -34], [4.6, -27], [-4.6, -27]], GOLD); // buckle
+    ell(ctx, 0, -30.5, 2, 1.7, GOLD_LO, { stroke: false, flat: true });
+    pauldron(ctx, -19, -57, shade(armor, 0.94), knight ? GOLD : null);
+    pauldron(ctx, 19, -57, armor, knight ? GOLD : null);
+    if (away) backCape(ctx, knight ? '#b23a3a' : '#4a2c20', sway, { trim: knight ? GOLD : null, emblem: knight ? GOLD_HI : null });
+    // sword arm + oversized blade (knight) / rusty cleaver (husk)
+    limb(ctx, 20, -54, 30, -42, 9.5, shade(armor, 0.92));
+    if (knight) {
+      form(ctx, [[30, -44], [47, -80], [52, -86], [52.5, -72], [38, -38]], '#e8eff9', { hi: 1.06, sh: 0.8 }); // wide blade
+      line(ctx, [[35, -46], [49, -79]], '#a9bcd6', 2); // fuller
+      line(ctx, [[31.5, -45], [48, -81]], 'rgba(255,255,255,0.9)', 1.6); // edge glint
+      form(ctx, [[21, -50], [36, -35], [40, -39.5], [25, -54.5]], GOLD); // crossguard
+      gem(ctx, 30.5, -44.5, 3.2, '#d64541');
+      limb(ctx, 27, -37, 33, -46, 5, '#7a4a2b'); // grip
+      hand(ctx, 30, -42, skinC, 4.8);
     } else {
-      poly(ctx, [[-15, -84], [-30, -98], [-13, -72]], '#e8dcc3');
-      poly(ctx, [[15, -84], [30, -98], [13, -72]], '#e8dcc3');
-      poly(ctx, [[-6, -84], [6, -84], [0, -96]], shade(armor, 0.7));
+      limb(ctx, 30, -42, 40, -72, 5, '#6b4a2f'); // axe haft
+      form(ctx, [[31, -86], [44, -86], [54, -80], [56, -68], [53, -55], [43, -50], [38, -58], [36, -68], [34, -78]], '#c8cfdb', { sh: 0.78 }); // big chipped axe head
+      line(ctx, [[52, -78], [54.5, -67], [51, -56]], 'rgba(255,255,255,0.9)', 2); // cutting edge
+      line(ctx, [[36, -80], [44, -66], [41, -56]], 'rgba(90,60,40,0.7)', 1.8); // crack
+      hand(ctx, 30, -42, skin, 4.8);
+      limb(ctx, -20, -54, -31, -40, 9.5, shade(armor, 0.85)); // tattered off-arm
+      form(ctx, [[-36, -46], [-25, -47], [-27, -34], [-31, -39], [-34, -33]], '#8a6a4a'); // bandage wrap
+      hand(ctx, -31, -38, skin, 4.4);
+    }
+    head(ctx, knight ? skinC : '#c9b896', knight ? '#7a4a2b' : '#3e2c20', away,
+      knight ? { lock: 16 } : { lock: 14, eye: '#ffb03d' });
+    if (knight) {
+      // gold circlet helm band over the fringe + flowing layered plume
+      form(ctx, [[-17.5, -90], [17.5, -90], [17, -82.5], [0, -80.5], [-17, -82.5]], '#a9c2e2');
+      line(ctx, [[-17, -84], [0, -82.2], [17, -84]], GOLD, 2.2);
+      gem(ctx, 0, -87, 3.6, '#d64541');
+      for (let i = 0; i < 3; i++)
+        form(ctx, [[-3 + i * 3.4, -92], [3 + i * 3.4, -92], [13 + i * 4.5, -108 + i * 3], [17 + i * 4.5, -100 + i * 3], [6 + i * 3.4, -88]], shade('#d64541', 1.06 - i * 0.13));
+    } else {
+      form(ctx, [[-17.5, -90], [17.5, -90], [17, -82], [0, -80], [-17, -82]], shade(armor, 0.9)); // rust helm band
+      for (const sgn of [-1, 1]) // curved bone horns
+        form(ctx, [[sgn * 13, -90], [sgn * 27, -103], [sgn * 30, -96], [sgn * 19, -84], [sgn * 14, -82]], '#e8dcc3');
+      form(ctx, [[-5, -90], [5, -90], [0, -101]], shade(armor, 0.72)); // centre spike
+      if (!away) line(ctx, [[-9, -72], [-5, -66]], 'rgba(90,50,30,0.8)', 1.6); // scar
+    }
+    if (knight) { // big heater shield, drawn last so it overlaps the body
+      form(ctx, [[-38, -68], [-13, -68], [-14, -40], [-25.5, -24], [-37, -40]], '#2c5ea8',
+        { rim: [[-37, -64], [-37.5, -44], [-33, -31]] });
+      form(ctx, [[-34.5, -64.5], [-16.5, -64.5], [-17.5, -41], [-25.5, -29], [-33.5, -41]], '#3f7fd6', { hiA: 0.4 });
+      line(ctx, [[-34.5, -64.5], [-16.5, -64.5], [-17.5, -41], [-25.5, -29], [-33.5, -41], [-34.5, -64.5]], GOLD, 2.2);
+      star(ctx, -25.5, -50, 7.5, GOLD_HI);
+      ell(ctx, -25.5, -50, 2.6, 2.6, '#d64541', { stroke: false, flat: true });
+      ell(ctx, -31, -60, 4.6, 3, 'rgba(255,255,255,0.45)', { stroke: false, flat: true, rot: -0.5 });
     }
   } else if (unit.job === 'archer') {
-    cape(ctx, '#2c6e46', sway);
-    boots(ctx, '#6b4a2f');
-    poly(ctx, [[-14, -14], [14, -14], [12, -32], [-12, -32]], '#7a5c3a'); // leggings skirt
-    poly(ctx, [[-16, -30], [16, -30], [14, -58], [-14, -58]], c); // tunic
-    poly(ctx, [[-16, -30], [0, -30], [0, -58], [-14, -58]], shade(c, 1.2), false);
-    poly(ctx, [[-16, -38], [16, -38], [15.5, -44], [-15.5, -44]], '#5a4632', false);
-    ell(ctx, 0, -41, 3.6, 3, a, false);
-    poly(ctx, [[-14, -58], [14, -58], [0, -44]], a); // scarf V
-    poly(ctx, [[-14, -58], [0, -58], [0, -44]], shade(a, 1.18), false);
-    poly(ctx, [[-22, -64], [-11, -66], [-13, -38], [-23, -40]], '#8a5a33'); // quiver
-    limb(ctx, -19, -64, -23, -80, 2.4, '#e8dcc3');
-    limb(ctx, -14, -65, -15, -82, 2.4, '#e8dcc3');
-    poly(ctx, [[-23, -84], [-19, -78], [-26, -77]], '#cfd6e2', false);
-    limb(ctx, -14, -54, -26, -42, 8.5, shade(c, 0.9));
-    ell(ctx, -26, -42, 4.2, 4.2, skin);
-    limb(ctx, 14, -54, 27, -48, 8.5, shade(c, 1.0));
-    ell(ctx, 27, -48, 4.2, 4.2, skin);
-    ctx.beginPath(); ctx.arc(34, -52, 27, -1.3, 1.3); // bow
-    ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(34, -52, 27, -1.3, 1.3);
-    ctx.strokeStyle = '#8a5a33'; ctx.lineWidth = 4; ctx.stroke();
-    limb(ctx, 41, -78, 41, -26, 1.5, '#f5f0dc'); // string
-    limb(ctx, 12, -52, 44, -52, 2.6, '#e8dcc3'); // arrow
-    poly(ctx, [[44, -56.5], [54, -52], [44, -47.5]], '#eef3fb');
-    poly(ctx, [[12, -52], [18, -57], [18, -47]], a, false);
-    head(ctx, skin, '#d9a441', away);
-    // hood over hair
-    poly(ctx, [[-18, -70], [-17, -88], [-6, -97], [8, -96], [17, -86], [17, -72], [12, -82], [4, -88], [-7, -88], [-13, -80]], shade(c, 0.85));
-    poly(ctx, [[-17, -88], [-6, -97], [2, -96], [-6, -87], [-13, -82]], shade(c, 1.12), false);
-    poly(ctx, [[8, -96], [20, -104], [15, -90]], shade(c, 0.75)); // hood tip
-  } else if (unit.job === 'mage' || unit.job === 'acolyte') {
-    const mage = unit.job === 'mage';
-    cape(ctx, shade(c, 0.8), sway);
-    poly(ctx, [[-21, -2], [21, -2], [14, -58], [-14, -58]], c); // robe
-    poly(ctx, [[-21, -2], [0, -2], [0, -58], [-14, -58]], shade(c, 1.18), false);
-    poly(ctx, [[-19, -12], [19, -12], [17.5, -20], [-17.5, -20]], a, false); // hem band
-    poly(ctx, [[-15, -40], [15, -40], [14, -46], [-14, -46]], shade(c, 0.7), false); // sash
-    ell(ctx, 0, -43, 3.8, 3.2, a, false);
-    poly(ctx, [[-14, -58], [14, -58], [0, -40]], shade(c, 0.68)); // collar
-    poly(ctx, [[-14, -58], [0, -58], [0, -40]], shade(c, 0.85), false);
-    if (!mage) { // drowned fins / seaweed trim
-      poly(ctx, [[-20, -24], [-27, -38], [-15, -34]], '#57b8a8');
-      poly(ctx, [[20, -24], [27, -38], [15, -34]], '#57b8a8');
+    cape(ctx, '#2c6e46', sway, { trim: GOLD });
+    boots(ctx, '#7a5230', { cuff: '#a87c4f' });
+    form(ctx, [[-13, -12], [13, -12], [12, -30], [-12, -30]], '#8a6a44'); // leggings
+    line(ctx, [[0, -28], [0, -14]], shade('#8a6a44', 0.65), 1.6, 0.8);
+    // tunic: rounded, layered skirt flaps, cream undershirt, corset belt
+    form(ctx, [[-16, -26], [-17.5, -46], [-13, -60], [0, -63], [13, -60], [17.5, -46], [16, -26], [8, -21], [0, -25], [-8, -21]], c,
+      { rim: [[-16.5, -42], [-14, -57], [-7, -62]] });
+    form(ctx, [[-7, -62], [7, -62], [0, -47]], '#f3ecd9'); // undershirt V
+    line(ctx, [[-15.5, -30], [0, -27.5], [15.5, -30]], GOLD, 1.8, 0.9); // hem trim
+    form(ctx, [[-16.6, -39], [16.6, -39], [16.2, -31.5], [-16.2, -31.5]], '#6b4a2f', { hiA: 0.35 }); // corset belt
+    for (const dx of [-9, -4.5, 4.5, 9]) line(ctx, [[dx, -38.4], [dx, -32.2]], '#4a3220', 1.5, 0.8);
+    form(ctx, [[-4.2, -39.4], [4.2, -39.4], [4.2, -31.2], [-4.2, -31.2]], GOLD);
+    form(ctx, [[9, -31], [16.5, -31], [16, -22], [9.5, -22]], '#8a5a33'); // hip pouch
+    ell(ctx, 12.8, -28.5, 1.7, 1.7, GOLD, { stroke: false, flat: true });
+    if (away) backCape(ctx, '#2c6e46', sway, { trim: GOLD });
+    // quiver on the back shoulder + fletched arrows
+    form(ctx, [[-24, -66], [-12, -68], [-13.5, -40], [-23, -41]], '#8a5a33');
+    line(ctx, [[-23.4, -58], [-13.6, -59.5]], GOLD, 2);
+    for (const [dx, dy] of [[-20, -84], [-15.5, -87], [-11.5, -83]]) {
+      limb(ctx, dx + 2, -66, dx, dy + 6, 2.4, '#e8dcc3');
+      form(ctx, [[dx, dy], [dx + 4.5, dy + 7], [dx - 1, dy + 8.5]], '#d64541', { stroke: false, flat: true });
     }
-    limb(ctx, -14, -54, -26, -40, 8.5, shade(c, 0.88));
-    ell(ctx, -26, -40, 4.2, 4.2, skin);
-    limb(ctx, 14, -54, 27, -44, 8.5, shade(c, 0.98));
-    limb(ctx, 27, -6, 27, -84, 4.6, '#6b4a2f'); // staff
-    ell(ctx, 27, -44, 4.4, 4.4, skin);
-    const glow = 0.78 + 0.22 * Math.sin(t / 300 + unit.id);
-    ell(ctx, 27, -92, 13 * glow, 13 * glow, mage ? 'rgba(255,138,61,0.32)' : 'rgba(120,230,220,0.32)', false);
-    ell(ctx, 27, -92, 7.5, 7.5, mage ? '#ffb066' : '#a8ece4');
-    ell(ctx, 24.5, -95, 2.6, 2.6, '#fff7e0', false);
-    poly(ctx, [[20, -84], [34, -84], [30, -78], [24, -78]], '#8a6a3b'); // orb cup
-    head(ctx, skin, mage ? '#e8e3d3' : '#2e4a4a', away, mage ? {} : { eye: '#7fe8dc' });
+    limb(ctx, -15, -54, -27, -42, 9, shade(c, 0.9)); // draw arm
+    form(ctx, [[-31, -48], [-22, -49], [-23, -39], [-30, -38]], '#7a5230'); // arm guard
+    hand(ctx, -27, -42, skinC, 4.4);
+    limb(ctx, 15, -54, 28, -49, 9, c); // bow arm
+    hand(ctx, 28, -49, skinC, 4.4);
+    // oversized recurve bow + string + nocked arrow
+    ctx.lineCap = 'round';
+    for (const [w, col] of [[7.5, INK], [4.6, '#8a5a33']]) {
+      ctx.beginPath();
+      ctx.moveTo(40, -84); ctx.quadraticCurveTo(58, -66, 50, -52);
+      ctx.quadraticCurveTo(58, -38, 40, -20);
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
+    }
+    line(ctx, [[42, -80], [50, -60], [51, -52]], shade('#8a5a33', 1.45), 1.8, 0.8); // bow highlight
+    ell(ctx, 40, -84, 3, 3, GOLD); ell(ctx, 40, -20, 3, 3, GOLD); // gold bow tips
+    limb(ctx, 40, -84, 40, -20, 1.4, '#f5f0dc'); // string
+    limb(ctx, 14, -52, 52, -52, 2.8, '#e8dcc3'); // arrow shaft
+    form(ctx, [[52, -57], [63, -52], [52, -47]], '#eef3fb'); // arrowhead
+    form(ctx, [[14, -52], [21, -58.5], [22, -52], [21, -45.5]], a, { stroke: false, flat: true }); // fletching
+    head(ctx, skinC, '#e0aa4e', away, { lock: 20 });
+    // layered hood over the hair, pointed tip + leaf pin
+    form(ctx, [[-19, -66], [-19, -86], [-9, -99], [6, -100], [16, -93], [19, -78], [15, -88], [6, -93], [-6, -93], [-14, -86], [-15.5, -74]], shade(c, 0.88),
+      { rim: [[-18, -80], [-14, -94], [-5, -99]] });
+    line(ctx, [[-14, -86], [-6, -92.5], [6, -92.5], [14.5, -87]], GOLD, 1.8, 0.9); // hood trim
+    ell(ctx, 15.5, -74, 3.4, 2.2, '#7fd67f', { rot: 0.6 }); // leaf pin
+    // flowing yellow scarf over one shoulder
+    form(ctx, [[-13, -62], [10, -64], [14, -56], [2, -50], [-9, -54]], a);
+    form(ctx, [[10, -60], [20 + sway, -48], [17 + sway, -34], [9, -44]], shade(a, 0.92));
+    line(ctx, [[-11, -59], [0, -55], [11, -57.5]], shade(a, 0.7), 1.6, 0.8);
+  }
+  else if (unit.job === 'mage' || unit.job === 'acolyte') {
+    const mage = unit.job === 'mage';
+    cape(ctx, shade(c, 0.82), sway, { trim: mage ? GOLD : '#bfe8e2', long: true });
+    // bell robe: wide layered hem, trim band, fold lines, motif dots
+    form(ctx, [[-22, -1], [-20, -26], [-15, -56], [-7, -63], [7, -63], [15, -56], [20, -26], [22, -1], [12, -5], [0, -1.5], [-12, -5]], c,
+      { rim: [[-19, -28], [-16, -52], [-9, -61]] });
+    form(ctx, [[-21.4, -13], [21.4, -13], [22, -1], [12, -5], [0, -1.5], [-12, -5], [-22, -1]], shade(c, 0.8), { hiA: 0.25 }); // hem shadow layer
+    line(ctx, [[-20.8, -13.5], [0, -10.5], [20.8, -13.5]], mage ? GOLD : '#bfe8e2', 2.4);
+    for (const dx of [-13, 0, 13]) { // robe motifs
+      if (mage) star(ctx, dx, -8, 3.1, GOLD_HI);
+      else ell(ctx, dx, -8, 2.4, 3.1, 'rgba(191,232,226,0.9)', { stroke: false, flat: true });
+    }
+    line(ctx, [[-9, -52], [-11, -30], [-13, -16]], shade(c, 0.62), 1.7, 0.75); // folds
+    line(ctx, [[10, -52], [12, -30], [14, -16]], shade(c, 0.62), 1.7, 0.75);
+    form(ctx, [[-15.5, -43], [15.5, -43], [16.5, -35.5], [-16.5, -35.5]], shade(c, 0.68), { hiA: 0.3 }); // sash
+    gem(ctx, 0, -39.5, 4.2, mage ? '#ff8a3d' : '#7fe8dc');
+    form(ctx, [[-14, -63], [14, -63], [9, -48], [0, -44], [-9, -48]], shade(c, 0.72)); // layered collar
+    line(ctx, [[-12.5, -61], [0, -47], [12.5, -61]], mage ? GOLD : '#bfe8e2', 1.8, 0.9);
+    if (mage) { // spell book chained at the hip
+      form(ctx, [[-24, -36], [-13, -38], [-12.5, -24], [-23, -22]], '#7a3a3a');
+      form(ctx, [[-22.5, -34.5], [-14.5, -36], [-14.2, -26], [-21.8, -24.5]], '#f3ecd9', { hiA: 0.3 });
+      star(ctx, -18, -30.5, 3.4, GOLD);
+    } else { // drowned fins + seaweed strands
+      for (const sgn of [-1, 1]) {
+        form(ctx, [[sgn * 16, -30], [sgn * 29, -44], [sgn * 27, -28], [sgn * 19, -20]], '#57b8a8');
+        line(ctx, [[sgn * 18, -30], [sgn * 26, -38]], shade('#57b8a8', 0.65), 1.6, 0.8);
+      }
+    }
+    if (away) backCape(ctx, shade(c, 0.86), sway, { trim: mage ? GOLD : '#bfe8e2', emblem: mage ? GOLD_HI : null, hem: -8 });
+    // wide bell sleeves
+    form(ctx, [[-14, -56], [-27, -46], [-30, -32], [-19, -30], [-13, -42]], shade(c, 0.92));
+    hand(ctx, -25, -34, mage ? skinC : skin, 4.2);
+    form(ctx, [[14, -56], [27, -48], [29, -34], [18, -32], [13, -44]], c);
+    // tall staff: twisted shaft, gold claw cup, big glowing orb
+    limb(ctx, 27, -4, 27, -82, 5, mage ? '#6b4a2f' : '#3e5a54');
+    for (const y of [-22, -40, -58]) line(ctx, [[23.8, y], [27, y - 4], [30.2, y]], mage ? '#8a6a44' : '#57b8a8', 1.8, 0.9);
+    hand(ctx, 27, -44, mage ? skinC : skin, 4.6);
+    const glow = 0.8 + 0.2 * Math.sin(t / 300 + unit.id);
+    ell(ctx, 27, -94, 15 * glow, 15 * glow, mage ? 'rgba(255,138,61,0.30)' : 'rgba(120,230,220,0.30)', { stroke: false, flat: true });
+    for (const dx of [-7, 0, 7]) form(ctx, [[27 + dx - 2.4, -80], [27 + dx + 2.4, -80], [27 + dx * 0.7, -90]], GOLD); // claw prongs
+    ell(ctx, 27, -95, 9, 9, mage ? '#ffb066' : '#a8ece4');
+    ell(ctx, 23.8, -98.5, 3, 3, '#fff7e0', { stroke: false, flat: true });
+    if (mage) star(ctx, 29.5, -92, 3.6, 'rgba(255,247,224,0.95)');
+    else ell(ctx, 30, -91, 2.2, 3, 'rgba(255,255,255,0.8)', { stroke: false, flat: true });
+    head(ctx, mage ? skinC : '#d8cfba', mage ? '#e8e0cc' : '#2e4a4a', away,
+      mage ? { lock: 18 } : { lock: 16, eye: '#7fe8dc', noFace: !away });
+    if (mage && !away) {
+      // layered white beard over the collar
+      form(ctx, [[-10, -70], [10, -70], [7, -52], [2, -44], [-2, -52], [-6, -45], [-8, -54]], '#efe8d6');
+      for (const dx of [-5, 0, 5]) line(ctx, [[dx, -68], [dx * 0.7, -54]], '#c9bda0', 1.5, 0.8);
+    }
     if (mage) {
-      poly(ctx, [[-7, -60], [7, -60], [0, -42]], '#e8e3d3'); // beard
-      poly(ctx, [[-20, -82], [20, -82], [15, -75], [-15, -75]], shade(c, 0.75)); // hat brim
-      poly(ctx, [[-13, -82], [13, -82], [10, -104], [20, -112], [4, -110], [-6, -104]], c); // bent tall hat
-      poly(ctx, [[-13, -82], [0, -82], [-2, -106], [-6, -104]], shade(c, 1.2), false);
-      poly(ctx, [[-13, -82], [13, -82], [12, -88], [-12, -88]], a, false);
-      ell(ctx, 0, -85, 3, 2.6, '#ffe9a8', false);
+      // tall bent wizard hat: wide brim, gold band, star pin, floppy tip
+      form(ctx, [[-21, -88], [21, -88], [17, -81], [0, -79], [-17, -81]], shade(c, 0.8));
+      form(ctx, [[-13, -87], [13, -87], [10, -108], [22, -118], [24, -109], [9, -104], [-5, -108]], c,
+        { rim: [[-12, -90], [-8, -104], [-2, -108]] });
+      form(ctx, [[-13.2, -87], [13.2, -87], [12.4, -93.5], [-12.4, -93.5]], a, { hiA: 0.35 });
+      gem(ctx, 0, -90.5, 3.6, GOLD_HI);
+      star(ctx, -7, -101, 3.8, GOLD_HI); star(ctx, 6, -99, 2.8, GOLD_HI);
+      ell(ctx, 23, -113, 3.2, 3.2, GOLD); // tip bell
     } else {
-      poly(ctx, [[-18, -66], [-17, -88], [-5, -97], [10, -95], [18, -84], [17, -64], [11, -80], [3, -87], [-8, -86], [-13, -76]], shade(c, 0.72));
-      poly(ctx, [[-17, -88], [-5, -97], [3, -95], [-5, -85], [-12, -79]], shade(c, 0.95), false);
-      if (!away) poly(ctx, [[-8, -62], [8, -62], [5, -54], [-5, -54]], '#bfe8e2', false); // pale mask
+      // deep sea hood + pale drowned mask with glowing eye holes
+      form(ctx, [[-19, -62], [-19, -86], [-9, -99], [7, -99], [17, -91], [19, -70], [14, -84], [5, -90], [-7, -90], [-14, -82], [-15, -70]], shade(c, 0.74),
+        { rim: [[-18, -80], [-14, -94], [-5, -98.5]] });
+      line(ctx, [[-14, -82], [-6, -89.5], [6, -89.5], [13.5, -83.5]], '#bfe8e2', 1.8, 0.85);
+      if (!away) {
+        form(ctx, [[-11, -82], [11, -82], [9, -66], [0, -61], [-9, -66]], '#e6e2d2', { hiA: 0.35 }); // mask
+        ell(ctx, -5.5, -75, 2.6, 3.4, '#173a3a', { stroke: false, flat: true });
+        ell(ctx, 5.5, -75, 2.6, 3.4, '#173a3a', { stroke: false, flat: true });
+        ell(ctx, -5.5, -75.5, 1.2, 1.7, '#7fe8dc', { stroke: false, flat: true });
+        ell(ctx, 5.5, -75.5, 1.2, 1.7, '#7fe8dc', { stroke: false, flat: true });
+        line(ctx, [[-3.5, -66.5], [0, -65], [3.5, -66.5]], 'rgba(60,80,80,0.8)', 1.5);
+        line(ctx, [[8, -81], [6, -70]], 'rgba(90,110,110,0.65)', 1.4); // mask crack
+      }
+      for (const [dx, dy] of [[-16, -58], [16, -54], [-19, -44]]) // dripping droplets
+        form(ctx, [[dx, dy - 4], [dx + 2.6, dy + 2], [dx, dy + 4.5], [dx - 2.6, dy + 2]], 'rgba(168,236,228,0.9)', { stroke: false, flat: true });
     }
   } else if (unit.job === 'cleric') {
-    cape(ctx, '#d9c9a0', sway);
-    poly(ctx, [[-20, -2], [20, -2], [14, -58], [-14, -58]], c); // white robe
-    poly(ctx, [[-20, -2], [0, -2], [0, -58], [-14, -58]], '#fffaf0', false);
-    poly(ctx, [[-18, -12], [18, -12], [16.5, -20], [-16.5, -20]], a, false);
-    poly(ctx, [[-13, -58], [13, -58], [9, -32], [-9, -32]], '#f7e8bd'); // stole
-    poly(ctx, [[-13, -58], [0, -58], [0, -32], [-9, -32]], '#fff3d6', false);
-    ell(ctx, 0, -47, 6, 6, a); // sun medallion
-    poly(ctx, [[0, -55], [2.2, -47], [0, -39], [-2.2, -47]], '#fff3c4', false);
-    poly(ctx, [[-8, -47], [8, -47], [8, -44.8], [-8, -44.8]], '#fff3c4', false);
-    limb(ctx, -14, -54, -27, -42, 8.5, '#efe6cf');
-    ell(ctx, -27, -42, 4.2, 4.2, skin);
-    ell(ctx, -27, -42, 9, 9, 'rgba(255,233,168,0.4)', false); // healing light
-    limb(ctx, 14, -54, 27, -42, 8.5, '#f5eedd');
-    limb(ctx, 27, -42, 34, -66, 4.6, '#8a6a3b'); // mace
-    ell(ctx, 27, -42, 4.4, 4.4, skin);
-    ell(ctx, 35, -72, 9.5, 9.5, '#d9b84f');
-    ell(ctx, 32, -75, 3.6, 3.6, '#fff3c4', false);
-    poly(ctx, [[35, -86], [38, -72], [35, -58], [32, -72]], '#f2d67c', false);
-    head(ctx, skin, '#7a4a2b', away);
-    poly(ctx, [[-16, -88], [16, -88], [16, -82], [-16, -82]], a); // circlet
-    ell(ctx, 0, -85, 3.2, 3.2, '#fff3c4', false);
-    poly(ctx, [[-18, -70], [-14, -72], [-15, -46], [-19, -44]], '#7a4a2b'); // long hair sides
-    poly(ctx, [[18, -70], [14, -72], [15, -46], [19, -44]], '#7a4a2b');
+    cape(ctx, '#e3d3a8', sway, { trim: GOLD, long: true });
+    form(ctx, [[-21, -1], [-19, -26], [-14, -56], [-7, -63], [7, -63], [14, -56], [19, -26], [21, -1], [11, -5], [0, -1.5], [-11, -5]], '#f7f1de',
+      { rim: [[-18, -28], [-15, -52], [-8, -61]] });
+    form(ctx, [[-20.4, -13], [20.4, -13], [21, -1], [11, -5], [0, -1.5], [-11, -5], [-21, -1]], '#e8dcc0', { hiA: 0.25 });
+    line(ctx, [[-19.8, -13.5], [0, -10.5], [19.8, -13.5]], GOLD, 2.4);
+    for (const dx of [-12, 0, 12]) star(ctx, dx, -8, 3, GOLD);
+    // gold stole down the front + sun medallion
+    form(ctx, [[-11, -63], [-3.5, -63], [-4.5, -26], [-9, -24]], '#f2d67c');
+    form(ctx, [[11, -63], [3.5, -63], [4.5, -26], [9, -24]], '#e9c45e');
+    line(ctx, [[-7.5, -60], [-6.8, -28]], GOLD_LO, 1.5, 0.8);
+    line(ctx, [[7.5, -60], [6.8, -28]], GOLD_LO, 1.5, 0.8);
+    ell(ctx, 0, -52, 7, 7, GOLD);
+    star(ctx, 0, -52, 5.4, GOLD_HI);
+    ell(ctx, 0, -52, 2.2, 2.2, '#fff7e0', { stroke: false, flat: true });
+    form(ctx, [[-14.5, -42], [14.5, -42], [15.5, -35], [-15.5, -35]], '#e9b949', { hiA: 0.35 }); // sash
+    gem(ctx, 0, -38.5, 3.8, '#fff3c4');
+    if (away) backCape(ctx, '#e3d3a8', sway, { trim: GOLD, emblem: GOLD, hem: -8 });
+    // wide sleeves; left hand raised with healing light
+    form(ctx, [[-13, -56], [-27, -48], [-30, -34], [-19, -31], [-12, -43]], '#f3ecd9');
+    ell(ctx, -26, -38, 10.5, 10.5, 'rgba(255,233,168,0.42)', { stroke: false, flat: true });
+    hand(ctx, -26, -38, skinC, 4.4);
+    star(ctx, -26, -38, 5, 'rgba(255,243,196,0.95)');
+    form(ctx, [[13, -56], [26, -47], [28, -33], [17, -31], [12, -43]], '#efe6cf');
+    // sun mace: gold shaft, big radiant head
+    limb(ctx, 26, -40, 35, -64, 5, '#8a6a3b');
+    hand(ctx, 26, -40, skinC, 4.6);
+    for (let i = 0; i < 8; i++) { // sun rays
+      const ang = (i / 8) * Math.PI * 2, x = 36 + Math.cos(ang) * 11.5, y = -74 + Math.sin(ang) * 11.5;
+      form(ctx, [[36 + Math.cos(ang - 0.32) * 7, -74 + Math.sin(ang - 0.32) * 7], [x, y], [36 + Math.cos(ang + 0.32) * 7, -74 + Math.sin(ang + 0.32) * 7]], GOLD, { lw: 1.3 });
+    }
+    ell(ctx, 36, -74, 9.5, 9.5, '#f2d67c');
+    ell(ctx, 32.8, -77.5, 3.4, 3.4, '#fff7e0', { stroke: false, flat: true });
+    gem(ctx, 36, -74, 4, '#ff9d5c');
+    head(ctx, skinC, '#8a5632', away, { lock: 30 }); // long wavy hair
+    // gold circlet with centre gem + side drops
+    form(ctx, [[-16.5, -93], [16.5, -93], [16, -86.5], [0, -84.5], [-16, -86.5]], GOLD);
+    gem(ctx, 0, -89.5, 4, '#ff9d5c');
+    for (const sgn of [-1, 1]) ell(ctx, sgn * 15.5, -83, 2.2, 3.2, GOLD_HI);
+    if (!away) star(ctx, 0, -97.5, 3.6, GOLD_HI); // halo sparkle
   } else if (unit.job === 'boss') {
-    cape(ctx, '#5e2430', sway);
-    poly(ctx, [[-28, -2], [28, -2], [20, -62], [-20, -62]], '#4a3428'); // great robe
-    poly(ctx, [[-28, -2], [0, -2], [0, -62], [-20, -62]], '#5d4232', false);
-    poly(ctx, [[-25, -14], [25, -14], [23, -24], [-23, -24]], a, false);
-    poly(ctx, [[-22, -60], [22, -60], [18, -90], [-18, -90]], '#6e5636'); // breastplate
-    poly(ctx, [[-22, -60], [0, -60], [0, -90], [-18, -90]], '#8a6f45', false);
-    poly(ctx, [[-18, -90], [18, -90], [17, -82], [-17, -82]], '#54402a', false);
-    // bell emblem on chest
-    poly(ctx, [[-7, -66], [7, -66], [5, -78], [0, -82], [-5, -78]], a);
-    ell(ctx, 0, -64, 2.6, 2.2, '#fff3c4', false);
-    for (let i = 0; i < 6; i++) ell(ctx, -16 + i * 6.4, -86 + (i % 2) * 4.5, 3.6, 3.6, '#3c3f4a'); // chain
-    ell(ctx, -23, -88, 12, 10.5, '#7d6238'); // pauldrons
-    ell(ctx, 23, -88, 12, 10.5, '#96793f');
-    ell(ctx, -24, -92, 6, 4, '#b08d4f', false);
-    ell(ctx, 22, -92, 6, 4, '#c9a86a', false);
-    limb(ctx, -23, -86, -38, -64, 12, '#63502f');
-    ell(ctx, -38, -64, 5.4, 5.4, '#cfc0ab');
-    limb(ctx, 23, -86, 39, -68, 12, '#6e5636'); // hammer arm
-    limb(ctx, 39, -40, 39, -100, 6.5, '#5a4632');
-    ell(ctx, 39, -68, 5.6, 5.6, '#cfc0ab');
-    poly(ctx, [[23, -112], [55, -112], [55, -88], [23, -88]], '#a8895a'); // hammer head
-    poly(ctx, [[23, -112], [55, -112], [55, -102], [23, -102]], '#c9a86a', false);
-    poly(ctx, [[23, -96], [55, -96], [55, -88], [23, -88]], '#7d6238', false);
-    ell(ctx, 39, -100, 4, 4, a, false);
-    // the bell helm — huge, bronze, glowing slit eyes
-    poly(ctx, [[-21, -90], [21, -90], [16, -122], [7, -132], [-7, -132], [-16, -122]], '#b08d4f');
-    poly(ctx, [[-21, -90], [0, -90], [0, -132], [-7, -132], [-16, -122]], '#cda967', false);
-    poly(ctx, [[-22, -95], [22, -95], [22, -87], [-22, -87]], '#8a6a3b');
-    poly(ctx, [[-19, -108], [19, -108], [18, -103], [-18, -103]], 'rgba(90,64,32,0.55)', false);
-    ell(ctx, 0, -135, 6.5, 5, '#8a6a3b'); // crown loop
-    ell(ctx, 0, -135, 3, 2.2, '#3a2a18', false);
+    cape(ctx, '#6e2434', sway, { trim: GOLD, long: true });
+    // great layered robe
+    form(ctx, [[-29, -1], [-26, -30], [-20, -64], [-9, -72], [9, -72], [20, -64], [26, -30], [29, -1], [15, -6], [0, -2], [-15, -6]], '#54402e',
+      { rim: [[-25, -32], [-21, -60], [-12, -70]] });
+    form(ctx, [[-28.2, -16], [28.2, -16], [29, -1], [15, -6], [0, -2], [-15, -6], [-29, -1]], '#42301f', { hiA: 0.22 });
+    line(ctx, [[-27.4, -16.5], [0, -13], [27.4, -16.5]], GOLD, 2.6);
+    for (const dx of [-17, 0, 17]) { // little bell motifs on the hem
+      form(ctx, [[dx - 4, -6], [dx + 4, -6], [dx + 2.6, -12.5], [dx, -14.5], [dx - 2.6, -12.5]], GOLD, { lw: 1.2 });
+      ell(ctx, dx, -4.6, 1.6, 1.4, GOLD_HI, { stroke: false, flat: true });
+    }
+    line(ctx, [[-12, -60], [-15, -34], [-17, -19]], 'rgba(30,20,12,0.7)', 2);
+    line(ctx, [[13, -60], [16, -34], [18, -19]], 'rgba(30,20,12,0.7)', 2);
+    // massive bronze breastplate, layered bands, bell emblem, chain
+    form(ctx, [[-23, -58], [-24, -82], [-16, -95], [0, -98], [16, -95], [24, -82], [23, -58], [0, -54]], '#8a6f45',
+      { rim: [[-23, -76], [-19, -92], [-9, -97]] });
+    line(ctx, [[-23.6, -72], [0, -69], [23.6, -72]], shade('#8a6f45', 0.6), 2, 0.85);
+    line(ctx, [[-22.8, -62], [0, -59.5], [22.8, -62]], GOLD, 2.2, 0.9);
+    form(ctx, [[-8.5, -66], [8.5, -66], [6, -80], [0, -85], [-6, -80]], GOLD); // chest bell
+    ell(ctx, 0, -63.5, 3, 2.5, GOLD_HI, { stroke: false, flat: true });
+    line(ctx, [[-5, -74], [5, -74]], GOLD_LO, 1.8);
+    for (let i = 0; i < 7; i++) ell(ctx, -18 + i * 6, -91 + Math.abs(i - 3) * -1.6, 3.8, 3.8, '#3c3f4a'); // chain links
+    pauldron(ctx, -26, -90, '#96793f', GOLD);
+    pauldron(ctx, 26, -90, '#a8895a', GOLD);
+    if (away) backCape(ctx, '#6e2434', sway, { trim: GOLD, emblem: GOLD_HI, top: -94, hem: -12, w: 25 });
+    limb(ctx, -26, -86, -40, -64, 13, '#63502f'); // left gauntlet arm
+    form(ctx, [[-47, -72], [-34, -73], [-33, -58], [-40, -54], [-46, -59]], '#7d6238'); // gauntlet
+    line(ctx, [[-45, -66], [-35, -66.5]], GOLD, 1.8, 0.85);
+    limb(ctx, 26, -86, 41, -70, 13, '#6e5636'); // hammer arm
+    limb(ctx, 41, -38, 41, -104, 7, '#5a4632'); // haft
+    for (const y of [-52, -88]) line(ctx, [[37.2, y], [41, y - 4], [44.8, y]], GOLD, 2.2);
+    form(ctx, [[34, -78], [48, -78], [48, -62], [34, -62]], '#8a6f45'); // gripping gauntlet
+    // huge bell-shaped hammer head
+    form(ctx, [[24, -92], [58, -92], [54, -114], [46, -122], [36, -122], [28, -114]], '#b08d4f',
+      { rim: [[27, -96], [30, -112], [36, -120]] });
+    line(ctx, [[25.5, -100], [41, -97.5], [56.5, -100]], GOLD_LO, 2.4);
+    line(ctx, [[28, -112], [41, -109.5], [54, -112]], 'rgba(90,64,32,0.65)', 2);
+    gem(ctx, 41, -106, 4.6, '#ffd166');
+    ell(ctx, 41, -125, 5, 4, '#8a6a3b'); // hammer crown loop
+    // THE bell helm: huge bronze dome, bands, rivets, glowing slit eyes
+    form(ctx, [[-23, -94], [-22, -118], [-14, -134], [0, -138], [14, -134], [22, -118], [23, -94], [12, -90], [0, -92], [-12, -90]], '#c09a58',
+      { rim: [[-21.5, -108], [-18, -128], [-9, -136]] });
+    form(ctx, [[-23.5, -100], [23.5, -100], [23, -91], [0, -88.5], [-23, -91]], '#8a6a3b'); // helm skirt band
+    line(ctx, [[-22.8, -96], [0, -93.8], [22.8, -96]], GOLD, 2.2);
+    line(ctx, [[-20.5, -116], [0, -113.5], [20.5, -116]], 'rgba(90,64,32,0.6)', 2.2); // dome band
+    for (const dx of [-16, -8, 0, 8, 16]) ell(ctx, dx, -95.5, 1.9, 1.9, GOLD_HI, { stroke: false, flat: true }); // rivets
+    line(ctx, [[12, -132], [15, -120], [13, -108]], 'rgba(90,64,32,0.65)', 1.8); // crack
+    ell(ctx, 0, -141, 7, 5.4, '#8a6a3b'); // crown loop
+    ell(ctx, 0, -141, 3.4, 2.4, '#2e2010', { stroke: false, flat: true });
     if (!away) {
-      ell(ctx, -8, -106, 3.8, 2.4, '#ffd166', false);
-      ell(ctx, 8, -106, 3.8, 2.4, '#ffd166', false);
-      poly(ctx, [[-10, -97], [10, -97], [6, -91], [-6, -91]], '#241708', false);
+      ell(ctx, -8.5, -109, 7.5, 4.6, 'rgba(255,209,102,0.35)', { stroke: false, flat: true }); // eye glow
+      ell(ctx, 8.5, -109, 7.5, 4.6, 'rgba(255,209,102,0.35)', { stroke: false, flat: true });
+      form(ctx, [[-13, -110.5], [-4, -110.5], [-5.5, -106.5], [-11.5, -106.5]], '#ffd166', { stroke: false, flat: true });
+      form(ctx, [[13, -110.5], [4, -110.5], [5.5, -106.5], [11.5, -106.5]], '#ffd166', { stroke: false, flat: true });
+      form(ctx, [[-9, -102.5], [9, -102.5], [6, -97.5], [-6, -97.5]], '#241708', { hiA: 0.15 }); // mouth grille
+      for (const dx of [-5, 0, 5]) line(ctx, [[dx, -102], [dx * 0.8, -98.2]], GOLD_LO, 1.7);
     } else {
-      poly(ctx, [[-3.5, -128], [3.5, -128], [3.5, -98], [-3.5, -98]], '#8a6a3b', false);
+      line(ctx, [[0, -136], [0, -104]], 'rgba(90,64,32,0.55)', 3); // back seam
+      star(ctx, 0, -118, 5, GOLD_HI);
     }
   }
   ctx.restore();
@@ -282,6 +511,6 @@ export function drawFacingArrow(ctx, unit, sx, sy, scale) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy * 0.62, dx));
-  poly(ctx, [[17, 0], [-9, -11], [-3.5, 0], [-9, 11]], unit.side === 'party' ? '#ffe9a8' : '#ff8a76');
+  form(ctx, [[17, 0], [-9, -11], [-3.5, 0], [-9, 11]], unit.side === 'party' ? '#ffe9a8' : '#ff8a76', { lw: 1.8 });
   ctx.restore();
 }
