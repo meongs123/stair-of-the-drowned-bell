@@ -1,0 +1,291 @@
+// main.js — input, turn flow, popups, and staged screenshot scenes.
+// Click a blue tile to move, a red foe to attack; A ability, W wait,
+// arrows set facing, H help, R restart, M mute.
+import {
+  createGame, activeUnit, unitAt, moveUnit, applyAttack, applyAbility, endTurn,
+  attackTargets, damagePreview, setTelegraph, tileHeight, manhattan,
+} from './sim.js';
+import { takeEnemyTurn } from './ai.js';
+import { render, screenToTile, isoToScreen, W, H } from './render.js';
+import { unitScale } from './art.js';
+import { sfx, setMuted, isMuted } from './audio.js';
+
+const canvas = document.getElementById('game');
+canvas.width = W;
+canvas.height = H;
+const ctx = canvas.getContext('2d');
+const params = new URLSearchParams(location.search);
+const shot = params.get('shot');
+let seed = parseInt(params.get('seed') || '7', 10) || 7;
+
+let state = createGame(seed);
+const view = { t: 0, mode: 'move', cursor: null, popups: [], help: false, forecast: '', still: !!shot };
+let buttons = [];
+let enemyAt = 0;
+let endAt = 0;
+
+function place(unit, x, y, hp, facing) {
+  unit.x = x; unit.y = y;
+  if (hp != null) unit.hp = hp;
+  if (facing) unit.facing = facing;
+  unit.alive = unit.hp > 0;
+}
+function byJob(job, nth = 0) {
+  return state.units.filter((u) => u.job === job)[nth];
+}
+function setOrder(active, rest) {
+  state.tick = 240;
+  state.activeId = active.id;
+  active.nextAt = state.tick;
+  active.moved = false;
+  active.acted = false;
+  rest.forEach((u, i) => { u.nextAt = state.tick + 6 + i * 7; });
+  state.turnCount = 17;
+}
+function popup(x, y, text, label, color = '#ffd9d4', big = true) {
+  view.popups.push({ x, y, text, label, color, big, rise: 0, ttl: 999 });
+}
+
+// Staged mid-battle scenes for screenshots: real sim state, real labels.
+function stageShot(name) {
+  const knight = byJob('knight'), archer = byJob('archer'), mage = byJob('mage'), cleric = byJob('cleric');
+  const bossU = byJob('boss'), huskA = byJob('husk', 0), huskB = byJob('husk', 1), acolyte = byJob('acolyte');
+  if (name === 'battle') {
+    place(knight, 2, 4, 31, 'N'); place(archer, 4, 5, 27, 'N');
+    place(mage, 3, 6, 19, 'N'); place(cleric, 5, 6, 29, 'N');
+    place(bossU, 4, 1, 132, 'S'); place(huskA, 2, 3, 21, 'N');
+    place(huskB, 6, 3, 32, 'S'); place(acolyte, 7, 2, 24, 'S');
+    setOrder(archer, [cleric, huskB, knight, mage, acolyte, huskA, bossU]);
+    setTelegraph(state, 3, 4);
+    const prev = damagePreview(state, knight, huskA, knight.atk);
+    popup(huskA.x, huskA.y, '-' + prev.amount, prev.label);
+    state.log = [
+      'Bram strikes the Stair Husk from behind.',
+      'TOLLING DOOM: the lit tiles blast on the Warden\'s next turn. Move!',
+      'Sella\'s turn — blue tiles move, red foes can be shot.',
+    ];
+  } else if (name === 'aoe') {
+    place(knight, 4, 4, 16, 'N'); place(archer, 2, 4, 22, 'E');
+    place(mage, 7, 6, 25, 'N'); place(cleric, 5, 6, 29, 'N');
+    place(bossU, 4, 0, 98, 'S'); place(huskA, 2, 2, 18, 'S');
+    place(huskB, 6, 2, 32, 'S'); place(acolyte, 7, 1, 24, 'S');
+    setOrder(cleric, [knight, bossU, archer, huskA, mage, acolyte, huskB]);
+    setTelegraph(state, 4, 4);
+    view.mode = 'ability';
+    popup(knight.x, knight.y, '+14', 'MEND', '#a8ffc9');
+    state.log = [
+      'The Warden tolls — striped tiles blast for 18 next turn.',
+      'Bram is caught in the toll zone at 16 HP.',
+      'Mira\'s turn — Mend a green ally, then scatter!',
+    ];
+  } else if (name === 'backstab') {
+    place(knight, 4, 2, 38, 'N'); place(archer, 2, 2, 27, 'E');
+    place(mage, 3, 4, 25, 'N'); place(cleric, 5, 4, 24, 'N');
+    place(bossU, 4, 1, 74, 'N'); place(huskA, 6, 3, 12, 'W');
+    place(huskB, 6, 2, 0, 'S'); place(acolyte, 7, 1, 24, 'S');
+    setOrder(knight, [archer, bossU, cleric, mage, acolyte, huskA]);
+    const prev = damagePreview(state, knight, bossU, knight.atk);
+    popup(bossU.x, bossU.y, '-' + prev.amount, prev.label);
+    state.log = [
+      'Bram slips behind the Warden on the top platform.',
+      'Back attack: +30% damage. Never show your back.',
+      'Sella holds the high ground — +15% damage, +1 range.',
+    ];
+  } else if (name === 'victory') {
+    place(knight, 4, 2, 22, 'N'); place(archer, 2, 2, 27, 'E');
+    place(mage, 3, 3, 14, 'N'); place(cleric, 5, 3, 29, 'N');
+    place(bossU, 4, 1, 0, 'S'); place(huskA, 6, 3, 0, 'S');
+    place(huskB, 6, 2, 0, 'S'); place(acolyte, 7, 1, 9, 'S');
+    setOrder(knight, [archer, cleric, mage, acolyte]);
+    state.phase = 'won';
+    state.turnCount = 34;
+    state.stats = { damageDealt: 231, healed: 51, partyFallen: 0, aoeHits: 2 };
+    state.log = ['The bell is silent. The stair is yours.'];
+  }
+  state.events = [];
+}
+if (shot) stageShot(shot);
+
+function drainEvents() {
+  for (const ev of state.events) {
+    if (ev.type === 'damage') {
+      view.popups.push({ x: ev.x, y: ev.y, text: '-' + ev.amount, label: ev.label, color: '#ffd9d4', big: ev.amount >= 14, rise: 0, ttl: 1.6 });
+      if (ev.label && ev.label.includes('CRIT')) sfx.crit(); else sfx.hit();
+    } else if (ev.type === 'heal') {
+      view.popups.push({ x: ev.x, y: ev.y, text: '+' + ev.amount, label: ev.label, color: '#a8ffc9', big: false, rise: 0, ttl: 1.6 });
+      sfx.heal();
+    } else if (ev.type === 'move') sfx.move();
+    else if (ev.type === 'nova' || ev.type === 'explode') { sfx.nova(); if (ev.type === 'explode') sfx.bell(); }
+    else if (ev.type === 'telegraph') sfx.telegraph();
+    else if (ev.type === 'enrage') sfx.bell();
+  }
+  state.events = [];
+  if (state.phase === 'won') sfx.win();
+  if (state.phase === 'lost') sfx.lose();
+}
+
+function afterPlayerAction() {
+  drainEvents();
+  const unit = activeUnit(state);
+  view.mode = 'move';
+  if (state.phase === 'play' && unit && unit.side === 'party' && unit.moved && unit.acted) {
+    endAt = performance.now() + 550;
+  }
+}
+
+function clickTile(tile) {
+  const unit = activeUnit(state);
+  if (!unit || unit.side !== 'party' || state.phase !== 'play' || endAt) return;
+  const target = unitAt(state, tile.x, tile.y);
+  if (view.mode === 'ability') {
+    if (unit.job === 'mage') {
+      if (applyAbility(state, unit, tile)) afterPlayerAction();
+      return;
+    }
+    if (target && applyAbility(state, unit, target)) afterPlayerAction();
+    return;
+  }
+  if (target && target.side === 'enemy' && !unit.acted) {
+    if (applyAttack(state, unit, target)) afterPlayerAction();
+    return;
+  }
+  if (!unit.moved && moveUnit(state, unit, tile.x, tile.y)) afterPlayerAction();
+}
+
+function canvasPos(ev) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    px: (ev.clientX - rect.left) * (W / rect.width),
+    py: (ev.clientY - rect.top) * (H / rect.height),
+  };
+}
+function pickUnit(px, py) {
+  // Ellipse around each sprite body; the closest centre wins, so a tall unit
+  // in front does not steal clicks meant for the tile behind it.
+  let best = null, bestScore = 1;
+  for (const u of state.units) {
+    if (!u.alive) continue;
+    const { sx, sy } = isoToScreen(u.x, u.y);
+    const s = unitScale(u);
+    const dx = (px - sx) / (34 * s);
+    const dy = (py - (sy - 52 * s)) / (60 * s);
+    const score = dx * dx + dy * dy;
+    if (score < bestScore) { bestScore = score; best = u; }
+  }
+  return best;
+}
+
+canvas.addEventListener('pointermove', (ev) => {
+  const { px, py } = canvasPos(ev);
+  const tile = screenToTile(px, py);
+  view.cursor = tile;
+  view.forecast = '';
+  const unit = activeUnit(state);
+  if (unit && unit.side === 'party' && tile) {
+    const target = unitAt(state, tile.x, tile.y);
+    if (target && target.side === 'enemy') {
+      const useAbility = view.mode === 'ability' && unit.job !== 'cleric';
+      const targets = attackTargets(state, unit, useAbility);
+      if (targets.some((t) => t.id === target.id)) {
+        const power = useAbility ? unit.abilityPower : unit.atk;
+        const prev = damagePreview(state, unit, target, power);
+        view.forecast = `${unit.name} → ${target.name}: ~${prev.amount} dmg${prev.label ? ' · ' + prev.label : ''}`;
+      } else {
+        view.forecast = `${target.name}: HP ${target.hp}/${target.maxHp} · Lv${tileHeight(target.x, target.y)} · facing ${target.facing}`;
+      }
+    } else if (target && target.side === 'party') {
+      view.forecast = `${target.name} the ${target.title}: HP ${target.hp}/${target.maxHp}`;
+    }
+  }
+});
+canvas.addEventListener('pointerdown', (ev) => {
+  const { px, py } = canvasPos(ev);
+  for (const b of buttons) {
+    if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
+      pressButton(b.id);
+      return;
+    }
+  }
+  if (view.help) { view.help = false; return; }
+  const picked = pickUnit(px, py);
+  const tile = picked ? { x: picked.x, y: picked.y } : screenToTile(px, py);
+  if (tile) { view.cursor = tile; clickTile(tile); }
+});
+
+function pressButton(id) {
+  const unit = activeUnit(state);
+  if (id === 'help') view.help = !view.help;
+  else if (id === 'restart') restart();
+  else if (id === 'ability' && unit && unit.side === 'party' && !unit.acted) {
+    view.mode = view.mode === 'ability' ? 'move' : 'ability';
+    sfx.select();
+  } else if (id === 'wait' && unit && unit.side === 'party' && state.phase === 'play') {
+    endTurn(state, 'wait');
+    view.mode = 'move';
+    drainEvents();
+    enemyAt = performance.now() + 500;
+  }
+}
+function restart() {
+  seed += 1;
+  state = createGame(seed);
+  view.popups = [];
+  view.mode = 'move';
+  view.help = false;
+  endAt = 0;
+  enemyAt = 0;
+}
+
+window.addEventListener('keydown', (ev) => {
+  const k = ev.key.toLowerCase();
+  const unit = activeUnit(state);
+  if (k === 'h') view.help = !view.help;
+  else if (k === 'r') restart();
+  else if (k === 'm') setMuted(!isMuted());
+  else if (k === 'a') pressButton('ability');
+  else if (k === 'w') pressButton('wait');
+  else if (k === 'escape') { view.mode = 'move'; view.help = false; }
+  else if ((k === 'enter' || k === ' ') && view.cursor) { ev.preventDefault(); clickTile(view.cursor); }
+  else if (unit && unit.side === 'party' && state.phase === 'play') {
+    const dirs = { arrowup: 'N', arrowdown: 'S', arrowleft: 'W', arrowright: 'E' };
+    if (dirs[k]) { unit.facing = dirs[k]; ev.preventDefault(); }
+  }
+});
+
+function frame(now) {
+  view.t = shot ? 1200 : now;
+  if (!shot) {
+    for (const p of view.popups) { p.rise += 0.55; p.ttl -= 1 / 60; }
+    view.popups = view.popups.filter((p) => p.ttl > 0);
+    if (endAt && now >= endAt) {
+      endAt = 0;
+      endTurn(state);
+      drainEvents();
+      enemyAt = now + 500;
+    }
+    const unit = activeUnit(state);
+    if (state.phase === 'play' && unit && unit.side === 'enemy' && now >= enemyAt) {
+      takeEnemyTurn(state);
+      drainEvents();
+      enemyAt = now + 780;
+    }
+  }
+  buttons = render(ctx, state, view);
+  if (shot) window.__shotReady = true;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.render_game_to_text = () => JSON.stringify({
+  phase: state.phase,
+  active: activeUnit(state) ? activeUnit(state).name : null,
+  tick: state.tick,
+  turnCount: state.turnCount,
+  telegraph: state.telegraph ? { cx: state.telegraph.cx, cy: state.telegraph.cy } : null,
+  units: state.units.map((u) => ({
+    name: u.name, job: u.job, side: u.side, x: u.x, y: u.y,
+    height: tileHeight(u.x, u.y), hp: u.hp, alive: u.alive, facing: u.facing,
+  })),
+  log: state.log.slice(-3),
+});
+window.advanceTime = () => {};
