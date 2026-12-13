@@ -41,9 +41,9 @@ and deterministic (seeded RNG in `rng.js`, arena and unit tables in
 the layered stair — terraces, flood channel, braziers, banners, the great
 bell — and `art.js` builds each unit from multi-part canvas shapes so jobs
 read by silhouette. `tests/bot-sim.mjs` drives the real sim headlessly:
-over 600 games a random party wins **0.0%**, a greedy damage-first party
-that ignores the telegraph wins **16.8%**, and a toll-aware party wins
-**91.5%** — reading the striped tiles is the game. Sound is procedural
+over 600 games per bot a random party wins **0.0%**, a greedy damage-first
+party that ignores the telegraph wins **1.3%**, and a toll-aware party
+wins **63.7%** — reading the striped tiles is the game. Sound is procedural
 WebAudio; no assets, no fonts, no network.
 
 ---

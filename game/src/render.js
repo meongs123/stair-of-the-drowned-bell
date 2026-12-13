@@ -469,8 +469,8 @@ function drawLeftPanel(ctx, state, view, buttons, t) {
   const partyTurn = unit && unit.side === 'party' && state.phase === 'play';
   button(ctx, buttons, 'ability', 18, 362, 176, 54,
     unit ? unit.ability.toUpperCase() : 'ABILITY',
-    unit ? 'A · ' + (unit.acted ? 'already acted' : 'click a lit target') : '',
-    partyTurn && !unit.acted, view.mode === 'ability' ? 'rgba(139,95,214,0.95)' : 'rgba(95,63,168,0.92)');
+    unit ? 'A · ' + (unit.acted ? 'already acted' : unit.abilityCd > 0 ? 'cooling down' : 'click a lit target') : '',
+    partyTurn && !unit.acted && unit.abilityCd === 0, view.mode === 'ability' ? 'rgba(139,95,214,0.95)' : 'rgba(95,63,168,0.92)');
   button(ctx, buttons, 'wait', 18, 426, 176, 48, 'WAIT', 'W · return sooner', partyTurn, 'rgba(46,110,84,0.92)');
   text(ctx, 'Click blue tile = move', 106, 496, 13.5, '#bfe0ff', 'center', '700', 'Arial, sans-serif');
   text(ctx, 'Click red foe = attack', 106, 518, 13.5, '#ffb3ab', 'center', '700', 'Arial, sans-serif');

@@ -18,7 +18,7 @@ function makeUnit(table, side, x, y) {
     ability: table.ability, abilityPower: table.abilityPower, abilityRange: table.abilityRange,
     color: table.color, accent: table.accent,
     facing: side === 'party' ? 'N' : 'S', alive: true,
-    nextAt: 0, moved: false, acted: false, chargeCd: 1, turnsTaken: 0,
+    nextAt: 0, moved: false, acted: false, chargeCd: 1, turnsTaken: 0, abilityCd: 0,
   };
 }
 
@@ -152,10 +152,12 @@ function dealDamage(state, attacker, defender, power, sourceLabel) {
 }
 
 export function attackTargets(state, unit, useAbility = false) {
+  if (useAbility && unit.abilityCd > 0) return [];
   const baseRange = useAbility ? unit.abilityRange : unit.range;
-  const minRange = useAbility ? 1 : unit.minRange;
+  const minRange = useAbility ? (unit.job === 'archer' ? 2 : 1) : unit.minRange;
   return state.units.filter((t) => {
-    if (!t.alive || t.id === unit.id) return false;
+    if (!t.alive) return false;
+    if (t.id === unit.id) return false;
     if (useAbility && unit.job === 'cleric') {
       return t.side === unit.side && manhattan(unit, t) <= baseRange;
     }
@@ -175,12 +177,15 @@ export function applyAttack(state, unit, target) {
 }
 
 export function applyAbility(state, unit, target) {
-  if (state.phase !== 'play' || unit.id !== state.activeId || unit.acted) return false;
+  if (state.phase !== 'play' || unit.id !== state.activeId || unit.acted || unit.abilityCd > 0) return false;
   if (unit.job === 'mage') {
     // Ember Nova targets a tile within range; target may be a unit or {x,y}.
+    // High ground extends it like any ranged attack.
     const tx = target.x, ty = target.y;
-    if (manhattan(unit, { x: tx, y: ty }) > unit.abilityRange) return false;
+    const range = unit.abilityRange + Math.max(0, tileHeight(unit.x, unit.y) - tileHeight(tx, ty));
+    if (manhattan(unit, { x: tx, y: ty }) > range) return false;
     unit.acted = true;
+    unit.abilityCd = 2;
     unit.facing = facingToward(unit, { x: tx, y: ty });
     pushEvent(state, { type: 'nova', x: tx, y: ty });
     pushLog(state, `${unit.name} casts Ember Nova.`);
@@ -193,6 +198,7 @@ export function applyAbility(state, unit, target) {
   }
   if (!attackTargets(state, unit, true).some((t) => t.id === target.id)) return false;
   unit.acted = true;
+  unit.abilityCd = 2;
   unit.facing = facingToward(unit, target);
   if (unit.job === 'cleric') {
     const healed = Math.min(unit.abilityPower, target.maxHp - target.hp);
@@ -204,7 +210,7 @@ export function applyAbility(state, unit, target) {
   }
   dealDamage(state, unit, target, unit.abilityPower, unit.name);
   if (unit.job === 'knight' && target.alive) {
-    target.nextAt += 35; // Shield Slam shoves the target down the timeline
+    target.nextAt += 16; // Shield Slam shoves the target down the timeline
     pushLog(state, `${target.name} is staggered — turn delayed.`);
   }
   if (unit.job === 'archer') {
@@ -257,6 +263,7 @@ function advanceToNext(state, first) {
   state.activeId = next.id;
   next.moved = false;
   next.acted = false;
+  if (next.abilityCd > 0) next.abilityCd--;
   if (!state.enraged && state.tick >= RULES.enrageTick) {
     state.enraged = true;
     const b = boss(state);

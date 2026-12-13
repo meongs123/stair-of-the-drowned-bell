@@ -72,7 +72,6 @@ function stageShot(name) {
     setOrder(cleric, [knight, bossU, archer, huskA, mage, acolyte, huskB]);
     setTelegraph(state, 4, 4);
     view.mode = 'ability';
-    popup(knight.x, knight.y, '+14', 'MEND', '#a8ffc9');
     state.log = [
       'The Warden tolls — striped tiles blast for 18 next turn.',
       'Bram is caught in the toll zone at 16 HP.',
@@ -89,7 +88,7 @@ function stageShot(name) {
     state.log = [
       'Bram slips behind the Warden on the top platform.',
       'Back attack: +30% damage. Never show your back.',
-      'Sella holds the high ground — +15% damage, +1 range.',
+      'Bram holds Lv2 behind the Warden — back attack +30%.',
     ];
   } else if (name === 'victory') {
     place(knight, 4, 2, 22, 'N'); place(archer, 2, 2, 27, 'E');
@@ -99,7 +98,7 @@ function stageShot(name) {
     setOrder(knight, [archer, cleric, mage, acolyte]);
     state.phase = 'won';
     state.turnCount = 34;
-    state.stats = { damageDealt: 231, healed: 51, partyFallen: 0, aoeHits: 2 };
+    state.stats = { damageDealt: 512, healed: 56, partyFallen: 0, aoeHits: 2 };
     state.log = ['The bell is silent. The stair is yours.'];
   }
   state.events = [];
@@ -219,8 +218,9 @@ function pressButton(id) {
   else if (id === 'ability' && unit && unit.side === 'party' && !unit.acted) {
     view.mode = view.mode === 'ability' ? 'move' : 'ability';
     sfx.select();
-  } else if (id === 'wait' && unit && unit.side === 'party' && state.phase === 'play') {
-    endTurn(state, 'wait');
+  } else if (id === 'wait' && unit && unit.side === 'party' && state.phase === 'play' && !endAt) {
+    const mode = unit.moved && unit.acted ? 'full' : unit.acted ? 'act' : unit.moved ? 'move' : 'wait';
+    endTurn(state, mode);
     view.mode = 'move';
     drainEvents();
     enemyAt = performance.now() + 500;

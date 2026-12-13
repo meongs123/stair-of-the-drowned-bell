@@ -44,9 +44,10 @@ function bestPlan(state, unit, mode) {
         const missing = target.maxHp - target.hp;
         if (missing > 4) actions.push({ kind: 'ability', targetId: target.id, score: Math.min(14, missing) * 1.9 + (mode === 'optimal' && target.hp < target.maxHp * 0.45 ? 12 : 0) });
       }
-    } else if (unit.job === 'mage') {
+    } else if (unit.job === 'mage' && unit.abilityCd === 0) {
       for (let ty = 0; ty < 9; ty++) for (let tx = 0; tx < 9; tx++) {
-        if (Math.abs(tx - unit.x) + Math.abs(ty - unit.y) > unit.abilityRange) continue;
+        const range = unit.abilityRange + Math.max(0, tileHeight(unit.x, unit.y) - tileHeight(tx, ty));
+        if (Math.abs(tx - unit.x) + Math.abs(ty - unit.y) > range) continue;
         const hits = state.units.filter((t) => t.alive && t.side === 'enemy' && Math.abs(t.x - tx) <= 1 && Math.abs(t.y - ty) <= 1);
         if (!hits.length) continue;
         const score = hits.reduce((sum, t) => sum + damagePreview(state, unit, t, unit.abilityPower).amount * 2, 0);
