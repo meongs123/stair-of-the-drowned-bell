@@ -81,16 +81,16 @@ function stageShot(name) {
   const knight = byJob('knight'), archer = byJob('archer'), mage = byJob('mage'), cleric = byJob('cleric');
   const bossU = byJob('boss'), huskA = byJob('husk', 0), huskB = byJob('husk', 1), acolyte = byJob('acolyte');
   if (name === 'battle') {
-    // spread across the stair so no two sprites/HP bars stack: the backstab
-    // pair stands diagonal (knight behind-left of the husk) so both bodies
-    // sit side by side a full tile-width apart, clear of the tower; cleric,
-    // archer and mage fan across the front, doom zone clear on the right
-    place(knight, 1, 4, 31, 'E'); place(archer, 4, 6, 27, 'N');
-    place(mage, 8, 8, 19, 'N'); place(cleric, 2, 7, 29, 'N');
-    place(bossU, 4, 1, 132, 'S'); place(huskA, 2, 3, 21, 'N');
-    place(huskB, 6, 1, 32, 'S'); place(acolyte, 8, 1, 24, 'S');
+    // spread across the whole causeway so the wide world reads: backstab
+    // pair diagonal on the ruin terrace, Warden on the blue roof, husk +
+    // acolyte on the east shelf, party fanned over both grassy rises and
+    // the bridge approach, doom zone clear on the east bank
+    place(knight, 3, 4, 31, 'E'); place(archer, 6, 8, 27, 'N');
+    place(mage, 10, 9, 19, 'N'); place(cleric, 2, 8, 29, 'N');
+    place(bossU, 7, 1, 132, 'S'); place(huskA, 4, 3, 21, 'N');
+    place(huskB, 10, 2, 32, 'S'); place(acolyte, 11, 1, 24, 'S');
     setOrder(archer, [cleric, huskB, knight, mage, acolyte, huskA, bossU]);
-    setTelegraph(state, 6, 4);
+    setTelegraph(state, 9, 4);
     const prev = damagePreview(state, knight, huskA, knight.atk);
     popup(huskA.x, huskA.y, '-' + prev.amount, prev.label);
     state.log = [
@@ -99,12 +99,14 @@ function stageShot(name) {
       'Sella\'s turn — blue tiles move, red foes can be shot.',
     ];
   } else if (name === 'aoe') {
-    place(knight, 4, 4, 16, 'N'); place(archer, 1, 4, 22, 'E');
-    place(mage, 7, 6, 25, 'N'); place(cleric, 5, 6, 29, 'N');
-    place(bossU, 4, 0, 98, 'S'); place(huskA, 2, 2, 18, 'S');
-    place(huskB, 6, 2, 32, 'S'); place(acolyte, 7, 1, 24, 'S');
+    // Bram caught at the bridge's north end: striped 3x3 covers bridge + canal, the
+    // whole party in Mend range on the front bank, Warden on the roof
+    place(knight, 6, 5, 16, 'N'); place(archer, 3, 8, 22, 'E');
+    place(mage, 9, 8, 25, 'N'); place(cleric, 6, 8, 29, 'N');
+    place(bossU, 6, 0, 98, 'S'); place(huskA, 3, 3, 18, 'S');
+    place(huskB, 9, 3, 32, 'S'); place(acolyte, 10, 1, 24, 'S');
     setOrder(cleric, [knight, bossU, archer, huskA, mage, acolyte, huskB]);
-    setTelegraph(state, 4, 4);
+    setTelegraph(state, 6, 6);
     view.mode = 'ability';
     state.log = [
       'The Warden tolls — red striped tiles blast for 18 next turn.',
@@ -112,28 +114,28 @@ function stageShot(name) {
       'Mira\'s turn — Mend a green ally, then scatter!',
     ];
   } else if (name === 'backstab') {
-    // diagonal backstab: Bram behind-left of the north-facing Warden, both
-    // on Lv2 and a full tile-width apart on screen so neither body nor HP
-    // bar overlaps; he has just struck (acted), so no red target ellipse
-    // rings the pair and the damage popup clears the boss's head
-    place(knight, 4, 3, 38, 'E'); place(archer, 1, 3, 27, 'E');
-    place(mage, 2, 7, 25, 'N'); place(cleric, 6, 5, 24, 'N');
-    place(bossU, 5, 2, 74, 'N'); place(huskA, 8, 3, 12, 'W');
-    place(huskB, 6, 2, 0, 'S'); place(acolyte, 8, 1, 24, 'S');
+    // diagonal backstab on the roof edge: Bram a level below and behind-
+    // left of the north-facing Warden, bodies a full tile-width apart;
+    // he has just struck (acted), so no red target ellipse rings the pair
+    place(knight, 6, 2, 38, 'E'); place(archer, 2, 3, 27, 'E');
+    place(mage, 3, 8, 25, 'N'); place(cleric, 9, 8, 24, 'N');
+    place(bossU, 7, 1, 74, 'N'); place(huskA, 11, 3, 12, 'W');
+    place(huskB, 9, 2, 0, 'S'); place(acolyte, 11, 0, 24, 'S');
     setOrder(knight, [archer, bossU, cleric, mage, acolyte, huskA]);
     knight.acted = true;
+    knight.moved = true; // already spent his move slipping behind
     const prev = damagePreview(state, knight, bossU, knight.atk);
     popup(bossU.x, bossU.y, '-' + prev.amount, prev.label);
     state.log = [
-      'Bram slips behind the Warden on the top platform.',
+      'Bram slips behind the Warden on the roof platform.',
       'Back attack: +30% damage. Never show your back.',
-      'Bram holds Lv2 behind the Warden — back attack +30%.',
+      'Bram holds the terrace behind the Warden — back attack +30%.',
     ];
   } else if (name === 'victory') {
-    place(knight, 4, 2, 22, 'N'); place(archer, 2, 2, 27, 'E');
-    place(mage, 3, 3, 14, 'N'); place(cleric, 5, 3, 29, 'N');
-    place(bossU, 4, 1, 0, 'S'); place(huskA, 6, 3, 0, 'S');
-    place(huskB, 6, 2, 0, 'S'); place(acolyte, 7, 1, 9, 'S');
+    place(knight, 6, 1, 22, 'N'); place(archer, 4, 2, 27, 'E');
+    place(mage, 5, 3, 14, 'N'); place(cleric, 8, 2, 29, 'N');
+    place(bossU, 7, 1, 0, 'S'); place(huskA, 9, 3, 0, 'S');
+    place(huskB, 9, 2, 0, 'S'); place(acolyte, 10, 2, 9, 'S');
     setOrder(knight, [archer, cleric, mage, acolyte]);
     state.phase = 'won';
     state.turnCount = 34;
@@ -205,8 +207,8 @@ function pickUnit(px, py) {
     if (!u.alive) continue;
     const { sx, sy } = isoToScreen(u.x, u.y);
     const s = unitScale(u);
-    const dx = (px - sx) / (34 * s);
-    const dy = (py - (sy - 52 * s)) / (60 * s);
+    const dx = (px - sx) / (26 * s);
+    const dy = (py - (sy - 40 * s)) / (46 * s);
     const score = dx * dx + dy * dy;
     if (score < bestScore) { bestScore = score; best = u; }
   }

@@ -1,23 +1,32 @@
-// data.js — the hand-built arena and every unit table. One map, three heights,
-// a flooded channel with one bridge, and the boss on the highest platform.
-export const GRID_W = 9;
-export const GRID_H = 9;
+// data.js — the hand-built arena and every unit table. A wide ruined
+// causeway in four heights: the Warden's roof platform at the back, grey
+// ruin terraces and cliff shelves, a two-tile-wide flooded canal crossed
+// by one stone bridge, and a grassy front bank where the party lands.
+export const GRID_W = 13;
+export const GRID_H = 11;
 
-// Height per tile, rows back (y=0, boss platform) to front (y=8, party start).
+// Height per tile, rows back (y=0, boss platform) to front (y=10, party).
+// 3 = roof platform, 2 = ruin terrace, 1 = bank / bridge, 0 = grass / canal.
 export const HEIGHT = [
-  [2, 2, 2, 2, 2, 2, 2, 2, 2],
-  [2, 2, 2, 2, 2, 2, 2, 2, 2],
-  [1, 2, 2, 2, 2, 2, 2, 2, 1],
-  [1, 1, 1, 2, 2, 2, 1, 1, 1],
-  [1, 1, 1, 1, 1, 1, 1, 1, 1],
-  [0, 0, 0, 0, 1, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2],
+  [2, 2, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1],
+  [2, 2, 2, 2, 3, 3, 2, 2, 2, 1, 1, 1, 1],
+  [1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 0],
+  [1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 0, 0, 0],
+  [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1],
+  [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+  [0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0],
+  [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
 ];
 
-// The flood channel: entering costs +1 movement, standing in it hurts.
-export const WATER = new Set(['0,5', '1,5', '2,5', '3,5', '5,5', '6,5', '7,5', '8,5']);
+// The flooded canal, two tiles wide: entering costs +1 movement, standing
+// in it hurts. The stone bridge at x=6 (height 1) is the dry crossing.
+export const WATER = new Set(
+  [6, 7].flatMap((y) => Array.from({ length: GRID_W }, (_, x) => x)
+    .filter((x) => x !== 6).map((x) => x + ',' + y)),
+);
 export const FLOOD_DAMAGE = 3;
 
 export const RULES = {
@@ -81,17 +90,17 @@ export const ENEMIES = {
 };
 
 export const PARTY_SPAWN = [
-  { job: 'knight', x: 3, y: 8 },
-  { job: 'archer', x: 2, y: 8 },
-  { job: 'mage', x: 6, y: 8 },
-  { job: 'cleric', x: 5, y: 8 },
+  { job: 'knight', x: 5, y: 10 },
+  { job: 'archer', x: 3, y: 10 },
+  { job: 'mage', x: 8, y: 10 },
+  { job: 'cleric', x: 7, y: 10 },
 ];
 
 export const ENEMY_SPAWN = [
-  { job: 'boss', x: 4, y: 0 },
-  { job: 'husk', x: 2, y: 2 },
-  { job: 'husk', x: 6, y: 2 },
-  { job: 'acolyte', x: 1, y: 1 },
+  { job: 'boss', x: 6, y: 0 },
+  { job: 'husk', x: 3, y: 2 },
+  { job: 'husk', x: 9, y: 2 },
+  { job: 'acolyte', x: 10, y: 1 },
 ];
 
 export const FACING_VEC = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };

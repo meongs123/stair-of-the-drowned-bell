@@ -17,32 +17,32 @@ function check(name, fn) {
 check('climbing costs extra movement', () => {
   const s = createGame(7);
   const knight = s.units.find((u) => u.job === 'knight');
-  knight.x = 4; knight.y = 6; // front flat, bridge at (4,5) is level 1
+  knight.x = 6; knight.y = 8; // front bank, stone bridge at (6,7) is level 1
   s.activeId = knight.id;
   const reach = reachableTiles(s, knight);
-  assert.equal(reach.get(key(4, 5)).cost, 2, 'bridge climb costs 2');
-  assert.equal(reach.get(key(4, 4)).cost, 3, 'bridge then terrace costs 3');
+  assert.equal(reach.get(key(6, 7)).cost, 2, 'bridge climb costs 2');
+  assert.equal(reach.get(key(6, 6)).cost, 3, 'two bridge tiles cost 3');
 });
 
 check('flood water costs extra and cannot be crossed cheaply', () => {
   const s = createGame(7);
   const archer = s.units.find((u) => u.job === 'archer');
-  archer.x = 2; archer.y = 6;
+  archer.x = 2; archer.y = 8;
   s.activeId = archer.id;
   const reach = reachableTiles(s, archer);
-  assert.equal(reach.get(key(2, 5)).cost, 2, 'entering flood costs 2');
+  assert.equal(reach.get(key(2, 7)).cost, 2, 'entering the canal costs 2');
 });
 
 check('facing: front 0, side +15, back +30', () => {
   const s = createGame(7);
   const bossU = s.units.find((u) => u.job === 'boss');
   const knight = s.units.find((u) => u.job === 'knight');
-  bossU.x = 4; bossU.y = 4; bossU.facing = 'S';
-  knight.x = 4; knight.y = 6;
+  bossU.x = 6; bossU.y = 4; bossU.facing = 'S';
+  knight.x = 6; knight.y = 6;
   assert.equal(facingBonus(knight, bossU).mult, 0);
-  knight.x = 6; knight.y = 4;
+  knight.x = 8; knight.y = 4;
   assert.equal(facingBonus(knight, bossU).mult, 0.15);
-  knight.x = 4; knight.y = 2;
+  knight.x = 6; knight.y = 2;
   assert.equal(facingBonus(knight, bossU).mult, 0.30);
 });
 
@@ -50,8 +50,8 @@ check('high ground adds damage, low ground subtracts', () => {
   const s = createGame(7);
   const archer = s.units.find((u) => u.job === 'archer');
   const husk = s.units.find((u) => u.job === 'husk');
-  archer.x = 4; archer.y = 2; archer.facing = 'S'; // level 2, facing the husk
-  husk.x = 4; husk.y = 4; husk.facing = 'S'; // level 1, archer behind+above
+  archer.x = 6; archer.y = 1; archer.facing = 'S'; // level 3 roof, facing the husk
+  husk.x = 6; husk.y = 3; husk.facing = 'S'; // level 2, archer behind+above
   const prev = damagePreview(s, archer, husk, 100);
   assert.equal(prev.amount, 145, 'back 30 + high 15');
   const prev2 = damagePreview(s, husk, archer, 100);
@@ -69,8 +69,8 @@ check('telegraph blasts on the boss next turn, not before', () => {
   const s = createGame(7);
   const knight = s.units.find((u) => u.job === 'knight');
   const bossU = s.units.find((u) => u.job === 'boss');
-  knight.x = 4; knight.y = 4;
-  setTelegraph(s, 4, 4);
+  knight.x = 6; knight.y = 4;
+  setTelegraph(s, 6, 4);
   const hpBefore = knight.hp;
   // Run turns until the boss becomes active; blast must land then.
   let guard = 0;
@@ -99,11 +99,16 @@ check('same seed replays identically', () => {
   assert.equal(run(), run());
 });
 
-check('arena has three heights and a bridge', () => {
-  assert.equal(tileHeight(4, 0), 2);
-  assert.equal(tileHeight(4, 4), 1);
-  assert.equal(tileHeight(4, 8), 0);
-  assert.equal(tileHeight(4, 5), 1, 'bridge over the flood');
+check('arena has four heights, a wide canal and a stone bridge', () => {
+  assert.equal(tileHeight(6, 0), 3, 'boss roof platform');
+  assert.equal(tileHeight(6, 3), 2, 'ruin terrace');
+  assert.equal(tileHeight(6, 5), 1, 'north bank');
+  assert.equal(tileHeight(6, 10), 0, 'party landing');
+  assert.equal(tileHeight(6, 6), 1, 'bridge over the canal');
+  assert.equal(tileHeight(6, 7), 1, 'bridge spans both canal rows');
+  const heights = new Set();
+  for (let y = 0; y < 11; y++) for (let x = 0; x < 13; x++) heights.add(tileHeight(x, y));
+  assert.equal(heights.size, 4, 'four distinct height levels');
 });
 
 console.log(`\n${passed} checks passed`);

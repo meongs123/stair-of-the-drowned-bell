@@ -1,6 +1,6 @@
 // STAIR OF THE DROWNED BELL — high ground hits harder (Node 22, stdlib only).
-// A turn-based tactics duel on one isometric stair: three heights, a flooded
-// channel with a single bridge, four jobs (Knight, Archer, Mage, Cleric),
+// A turn-based tactics duel on one wide isometric causeway (13x11): four
+// heights, a two-tile flooded canal with a single stone bridge, four jobs (Knight, Archer, Mage, Cleric),
 // speed-ordered turns, facing bonuses (flank +15%, back +30%), high ground
 // (+15% damage and +1 range per level), and a boss whose 3x3 toll is
 // telegraphed a full turn before it blasts. The game is static files under
