@@ -38,7 +38,10 @@ const caps: DossierCaps = {
 const shotCount = existsSync(join(here, 'screenshots'))
   ? readdirSync(join(here, 'screenshots')).filter((f) => /\.(jpe?g|png)$/i.test(f)).length
   : 0;
-if (shotCount < 3) console.error(`warning: only ${shotCount} screenshots, the gate wants 3 or 4`);
+if (shotCount < 3 || shotCount > 4) {
+  console.error(`main.ts: ${shotCount} screenshots, the gate wants 3 or 4`);
+  process.exit(1);
+}
 
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
