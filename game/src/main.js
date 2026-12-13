@@ -21,6 +21,36 @@ let seed = parseInt(params.get('seed') || '7', 10) || 7;
 let state = createGame(seed);
 const view = { t: 0, mode: 'move', cursor: null, popups: [], help: false, forecast: '', still: !!shot };
 let buttons = [];
+// v4 movement easing: sim moves instantly; the renderer glides the sprite
+// between tiles (easeOutCubic + small hop). Shot mode never animates.
+const moveAnim = new Map(); // unitId -> {fx, fy, tx, ty, start, dur}
+let prevTile = null; // unitId -> {x, y}
+function updateMoveAnim(now) {
+  view.posOverride = new Map();
+  if (shot) { prevTile = null; return; }
+  if (!prevTile) {
+    prevTile = new Map(state.units.map((u) => [u.id, { x: u.x, y: u.y }]));
+    return;
+  }
+  for (const u of state.units) {
+    const prev = prevTile.get(u.id);
+    if (prev && u.alive && (prev.x !== u.x || prev.y !== u.y)) {
+      const from = isoToScreen(prev.x, prev.y), to = isoToScreen(u.x, u.y);
+      const dist = Math.abs(u.x - prev.x) + Math.abs(u.y - prev.y);
+      moveAnim.set(u.id, { fx: from.sx, fy: from.sy, tx: to.sx, ty: to.sy, start: now, dur: Math.min(540, 240 + dist * 95) });
+    }
+    prevTile.set(u.id, { x: u.x, y: u.y });
+    const a = moveAnim.get(u.id);
+    if (!a) continue;
+    const k = Math.min(1, (now - a.start) / a.dur);
+    if (k >= 1) { moveAnim.delete(u.id); continue; }
+    const e = 1 - Math.pow(1 - k, 3); // easeOutCubic
+    view.posOverride.set(u.id, {
+      sx: a.fx + (a.tx - a.fx) * e,
+      sy: a.fy + (a.ty - a.fy) * e - Math.sin(k * Math.PI) * 9, // hop arc
+    });
+  }
+}
 let enemyAt = 0;
 let endAt = 0;
 
@@ -237,6 +267,8 @@ function restart() {
   view.help = false;
   endAt = 0;
   enemyAt = 0;
+  moveAnim.clear();
+  prevTile = null;
 }
 
 window.addEventListener('keydown', (ev) => {
@@ -273,6 +305,7 @@ function frame(now) {
       enemyAt = now + 780;
     }
   }
+  updateMoveAnim(now);
   buttons = render(ctx, state, view);
   if (shot) window.__shotReady = true;
   requestAnimationFrame(frame);

@@ -4,7 +4,7 @@
 // weapon, tiny boots. Silhouette + team colour read at thumbnail size;
 // the Bell Warden looms larger than everyone. 100% original procedural
 // art — proportions and technique only, no copied characters or assets.
-const INK = 'rgba(58,34,22,0.92)'; // soft dark-brown outline, never black
+const INK = 'rgba(64,40,28,0.78)'; // soft dark-brown outline, never black (v4: thinner/softer)
 const GOLD = '#e9b949', GOLD_HI = '#ffe9a8', GOLD_LO = '#a87c2a';
 
 function shade(hex, f) {
@@ -29,11 +29,13 @@ function blobPath(ctx, pts) {
 // one painterly form: base fill, clipped shadow side + highlight, outline
 function form(ctx, pts, base, o = {}) {
   blobPath(ctx, pts);
-  if (o.grad && base.startsWith('#')) {
+  if (base.startsWith('#') && o.flat !== true) {
+    // painterly multi-stop gradient: lit top, mid tone, shaded foot
     let mnY = 1e9, mxY = -1e9;
     for (const [, y] of pts) { mnY = Math.min(mnY, y); mxY = Math.max(mxY, y); }
     const g = ctx.createLinearGradient(0, mnY, 0, mxY);
-    g.addColorStop(0, shade(base, 1.14)); g.addColorStop(0.45, base); g.addColorStop(1, shade(base, 0.76));
+    g.addColorStop(0, shade(base, 1.16)); g.addColorStop(0.38, shade(base, 1.04));
+    g.addColorStop(0.72, base); g.addColorStop(1, shade(base, 0.74));
     ctx.fillStyle = g;
   } else ctx.fillStyle = base;
   ctx.fill();
@@ -42,17 +44,22 @@ function form(ctx, pts, base, o = {}) {
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     for (const [x, y] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
     const w = maxX - minX, h = maxY - minY;
-    ctx.globalAlpha = o.shA ?? 0.5; // shadow mass on the right / lower side
-    ctx.beginPath(); ctx.ellipse(maxX - w * 0.08, minY + h * 0.62, w * 0.52, h * 0.62, 0.35, 0, 7);
-    ctx.fillStyle = shade(base, o.sh ?? 0.72); ctx.fill();
-    ctx.globalAlpha = o.hiA ?? 0.55; // soft top-left highlight
-    ctx.beginPath(); ctx.ellipse(minX + w * 0.3, minY + h * 0.22, w * 0.42, h * 0.34, -0.4, 0, 7);
-    ctx.fillStyle = shade(base, o.hi ?? 1.28); ctx.fill();
+    // soft radial shadow mass (right/lower) + painterly mid tone + highlight:
+    // radial gradients feather the edges so no hard ellipse rim shows.
+    const soft = (cx, cy, r, color, alpha) => {
+      const rg = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+      rg.addColorStop(0, color); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = alpha; ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+    };
+    soft(maxX - w * 0.05, minY + h * 0.66, Math.max(w, h) * 0.62, shade(base, o.sh ?? 0.7), o.shA ?? 0.5);
+    soft(minX + w * 0.42, minY + h * 0.44, Math.max(w, h) * 0.5, shade(base, 1.1), 0.32); // mid tone
+    soft(minX + w * 0.28, minY + h * 0.2, Math.max(w, h) * 0.46, shade(base, o.hi ?? 1.3), o.hiA ?? 0.52);
     ctx.restore(); ctx.globalAlpha = 1;
   }
   if (o.stroke !== false) {
     blobPath(ctx, pts);
-    ctx.strokeStyle = o.ink || INK; ctx.lineWidth = o.lw ?? 1.7;
+    ctx.strokeStyle = o.ink || INK; ctx.lineWidth = o.lw ?? 1.35;
     ctx.lineJoin = 'round'; ctx.stroke();
   }
   if (o.rim) { // warm rim light along the lit (left) edge
@@ -61,7 +68,12 @@ function form(ctx, pts, base, o = {}) {
     ctx.moveTo(rp[0][0], rp[0][1]);
     for (let i = 1; i < rp.length - 1; i++) ctx.quadraticCurveTo(rp[i][0], rp[i][1], (rp[i][0] + rp[i + 1][0]) / 2, (rp[i][1] + rp[i + 1][1]) / 2);
     ctx.lineTo(rp[rp.length - 1][0], rp[rp.length - 1][1]);
-    ctx.strokeStyle = 'rgba(255,224,170,0.75)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,224,170,0.28)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.stroke(); // halo pass
+    ctx.beginPath();
+    ctx.moveTo(rp[0][0], rp[0][1]);
+    for (let i = 1; i < rp.length - 1; i++) ctx.quadraticCurveTo(rp[i][0], rp[i][1], (rp[i][0] + rp[i + 1][0]) / 2, (rp[i][1] + rp[i + 1][1]) / 2);
+    ctx.lineTo(rp[rp.length - 1][0], rp[rp.length - 1][1]);
+    ctx.strokeStyle = 'rgba(255,232,185,0.85)'; ctx.lineWidth = 1.5; ctx.stroke(); // crisp rim core
   }
 }
 function ell(ctx, x, y, rx, ry, fill, o = {}) {
@@ -69,21 +81,23 @@ function ell(ctx, x, y, rx, ry, fill, o = {}) {
   ctx.fillStyle = fill; ctx.fill();
   if (fill.startsWith('#') && o.flat !== true) {
     ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx, ry, o.rot || 0, 0, 7); ctx.clip();
-    ctx.globalAlpha = 0.45;
-    ctx.beginPath(); ctx.ellipse(x + rx * 0.55, y + ry * 0.45, rx * 0.85, ry * 0.9, 0, 0, 7);
-    ctx.fillStyle = shade(fill, 0.74); ctx.fill();
-    ctx.globalAlpha = 0.5;
-    ctx.beginPath(); ctx.ellipse(x - rx * 0.35, y - ry * 0.45, rx * 0.6, ry * 0.5, -0.4, 0, 7);
-    ctx.fillStyle = shade(fill, 1.3); ctx.fill();
+    const softE = (cx, cy, r, color, alpha) => {
+      const rg = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+      rg.addColorStop(0, color); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = alpha; ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+    };
+    softE(x + rx * 0.55, y + ry * 0.5, Math.max(rx, ry) * 1.05, shade(fill, 0.72), 0.48);
+    softE(x - rx * 0.38, y - ry * 0.48, Math.max(rx, ry) * 0.85, shade(fill, 1.32), 0.52);
     ctx.restore(); ctx.globalAlpha = 1;
   }
-  if (o.stroke !== false) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, o.rot || 0, 0, 7); ctx.strokeStyle = INK; ctx.lineWidth = o.lw ?? 1.7; ctx.stroke(); }
+  if (o.stroke !== false) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, o.rot || 0, 0, 7); ctx.strokeStyle = INK; ctx.lineWidth = o.lw ?? 1.35; ctx.stroke(); }
 }
 // tapered sleeve/arm: brown under-stroke, colour, thin top highlight
 function limb(ctx, x1, y1, x2, y2, w, color) {
   ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-  ctx.strokeStyle = INK; ctx.lineWidth = w + 2.6; ctx.stroke();
+  ctx.strokeStyle = INK; ctx.lineWidth = w + 2.0; ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
   ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
   if (color.startsWith('#')) {
@@ -203,20 +217,24 @@ export function unitScale(unit) {
   return unit.job === 'boss' ? 1.11 : 0.91; // -9% boss / -17% normal vs v3
 }
 
-export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
+function drawUnitRaw(ctx, unit, sx, sy, scale, t, opts = {}) {
   const s = scale * unitScale(unit);
   const flip = (unit.facing === 'N' || unit.facing === 'E') ? 1 : -1;
   const away = unit.facing === 'N' || unit.facing === 'E';
-  const bob = opts.still ? 0 : Math.sin(t / 420 + unit.id * 1.7) * 1.6;
-  const sway = opts.still ? 0 : Math.sin(t / 640 + unit.id * 2.1) * 2.4;
+  const bob = opts.still ? 0 : Math.sin(t / 520 + unit.id * 1.7) * 1.25; // idle bob, eased
+  const sway = opts.still ? 0 : Math.sin(t / 760 + unit.id * 2.1) * 2.2;
+  const breath = opts.still ? 0 : Math.sin(t / 900 + unit.id * 2.6) * 0.013; // breathing scaleY
   const c = unit.color, a = unit.accent;
   ctx.save();
   ctx.translate(sx, sy);
-  ctx.save(); ctx.translate(0, 4.5); ctx.scale(1, 0.34); // soft contact shadow
-  const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, 34 * s);
-  sg.addColorStop(0, 'rgba(8,5,16,0.52)'); sg.addColorStop(0.55, 'rgba(8,5,16,0.34)'); sg.addColorStop(1, 'rgba(8,5,16,0)');
-  ctx.beginPath(); ctx.arc(0, 0, 34 * s, 0, 7); ctx.fillStyle = sg; ctx.fill(); ctx.restore();
-  ctx.scale(flip * s, s);
+  ctx.save(); ctx.translate(3.5 * s, 5); ctx.scale(1, 0.34); // soft contact shadow + AO core
+  for (const [r, a0] of [[40, 0.34], [26, 0.5]]) {
+    const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, r * s);
+    sg.addColorStop(0, `rgba(8,5,16,${a0})`); sg.addColorStop(0.6, `rgba(8,5,16,${a0 * 0.55})`); sg.addColorStop(1, 'rgba(8,5,16,0)');
+    ctx.beginPath(); ctx.arc(0, 0, r * s, 0, 7); ctx.fillStyle = sg; ctx.fill();
+  }
+  ctx.restore();
+  ctx.scale(flip * s, s * (1 + breath));
   ctx.translate(0, bob);
   const skin = unit.side === 'party' ? '#f6cfA4' : '#cdbfa6';
   const skinC = '#f6cfa4';
@@ -547,5 +565,33 @@ export function drawFacingArrow(ctx, unit, sx, sy, scale) {
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy * 0.62, dx));
   form(ctx, [[17, 0], [-9, -11], [-3.5, 0], [-9, 11]], unit.side === 'party' ? '#ffe9a8' : '#ff8a76', { lw: 1.8 });
+  ctx.restore();
+}
+
+// Sprite cache: painterly forms cost hundreds of gradients; render each
+// job/facing once at 2x into an offscreen, then blit with idle bob +
+// breathing transform. Cape sway / orb glow freeze at a neutral phase.
+const spriteCache = new Map();
+const SPR_W = 260, SPR_H = 280, SPR_AX = 130, SPR_AY = 262, SPR_SS = 2;
+export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
+  const key = [unit.job, unit.facing, unit.side, unit.color, unit.accent].join('|');
+  let spr = spriteCache.get(key);
+  if (!spr) {
+    spr = document.createElement('canvas');
+    spr.width = SPR_W * SPR_SS; spr.height = SPR_H * SPR_SS;
+    const c = spr.getContext('2d');
+    c.scale(SPR_SS, SPR_SS);
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    drawUnitRaw(c, unit, SPR_AX, SPR_AY, 1 / unitScale(unit), 900, { still: true });
+    spriteCache.set(key, spr);
+  }
+  const s = scale * unitScale(unit);
+  const bob = opts.still ? 0 : Math.sin(t / 520 + unit.id * 1.7) * 1.25;
+  const breath = opts.still ? 0 : Math.sin(t / 900 + unit.id * 2.6) * 0.013;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.translate(sx, sy + bob * s);
+  ctx.scale(s, s * (1 + breath));
+  ctx.drawImage(spr, -SPR_AX, -SPR_AY, SPR_W, SPR_H);
   ctx.restore();
 }
