@@ -1,37 +1,30 @@
-// art.js — layered multi-part canvas units. Every job reads by silhouette:
-// shield and plume, hood and bow, tall hat and staff, white robe and mace,
-// and the Warden wears the bell itself.
-const INK = '#191220';
+// art.js — chibi layered canvas units, FFT-diorama proportions: big head,
+// short layered body, oversized readable weapon, dark outline, contact
+// shadow. Every job reads by silhouette + colour; the Warden is a giant
+// in a bell helm. 100% original procedural art.
+const INK = '#17101f';
 
-function poly(ctx, pts, fill, stroke = true) {
+function poly(ctx, pts, fill, stroke = true, lw = 2.7) {
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
   ctx.fillStyle = fill;
   ctx.fill();
-  if (stroke) { ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke(); }
+  if (stroke) { ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); }
 }
 function ell(ctx, x, y, rx, ry, fill, stroke = true) {
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
   ctx.fillStyle = fill;
   ctx.fill();
-  if (stroke) { ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke(); }
+  if (stroke) { ctx.strokeStyle = INK; ctx.lineWidth = 2.7; ctx.stroke(); }
 }
 function limb(ctx, x1, y1, x2, y2, w, color) {
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = w + 3.4;
   ctx.lineCap = 'round';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = w;
-  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.strokeStyle = INK; ctx.lineWidth = w + 3.6; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
 }
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
@@ -40,147 +33,242 @@ function shade(hex, f) {
   const b = Math.min(255, Math.round((n & 255) * f));
   return `rgb(${r},${g},${b})`;
 }
+// big chibi head: face, hair cap with fringe, eyes (or hair back when away)
+function head(ctx, skin, hair, away, opts = {}) {
+  ell(ctx, 0, -72, 16.5, 15.5, skin); // face
+  if (away) {
+    // back of head: hair mass covering the whole skull
+    poly(ctx, [[-16, -66], [-17, -84], [-8, -93], [6, -94], [15, -86], [16, -64], [9, -58], [4, -66], [-3, -58], [-9, -66]], hair);
+    poly(ctx, [[-16, -66], [-17, -84], [-8, -93], [-2, -94], [-3, -62], [-9, -66]], shade(hair.startsWith('#') ? hair : '#7a4a2b', 1.18), false);
+  } else {
+    // side hair locks
+    poly(ctx, [[-17, -84], [-11, -88], [-12, -60], [-18, -56]], hair);
+    poly(ctx, [[17, -84], [11, -88], [12, -60], [18, -56]], hair);
+    // fringe with points
+    poly(ctx, [[-16, -80], [-13, -92], [-4, -96], [7, -95], [15, -88], [16, -79], [9, -84], [4, -78], [-2, -85], [-8, -78], [-13, -84]], hair);
+    poly(ctx, [[-13, -90], [-4, -95], [3, -94], [-3, -86], [-10, -85]], shade(hair.startsWith('#') ? hair : '#7a4a2b', 1.25), false);
+    // eyes + brows + mouth + blush
+    ell(ctx, -6, -71, 2.1, 3.1, opts.eye || INK, false);
+    ell(ctx, 6, -71, 2.1, 3.1, opts.eye || INK, false);
+    ell(ctx, -6.7, -72.2, 0.8, 1.1, '#fff', false);
+    ell(ctx, 5.3, -72.2, 0.8, 1.1, '#fff', false);
+    ctx.strokeStyle = 'rgba(90,50,30,0.8)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-2.5, -63); ctx.quadraticCurveTo(0, -61.6, 2.5, -63); ctx.stroke();
+    ell(ctx, -11, -65, 3.4, 2, 'rgba(244,140,120,0.4)', false);
+    ell(ctx, 11, -65, 3.4, 2, 'rgba(244,140,120,0.4)', false);
+  }
+}
+function boots(ctx, color) {
+  poly(ctx, [[-15, -2], [-3, -2], [-4, -16], [-14, -16]], shade(color, 0.8));
+  poly(ctx, [[3, -2], [15, -2], [14, -16], [4, -16]], color);
+  poly(ctx, [[-16, -2], [-2, -2], [-2, -7], [-16, -7]], shade(color, 0.55), false);
+  poly(ctx, [[2, -2], [16, -2], [16, -7], [2, -7]], shade(color, 0.65), false);
+}
+function cape(ctx, color, sway) {
+  poly(ctx, [[-14, -56], [14, -56], [20 + sway, -8], [8, -14], [0, -7], [-9, -14], [-20 + sway, -8]], shade(color, 0.72));
+  poly(ctx, [[-14, -56], [0, -56], [-2, -10], [-9, -14], [-20 + sway, -8]], shade(color, 0.88), false);
+}
 
 export function unitScale(unit) {
-  return unit.job === 'boss' ? 1.08 : 1.08;
+  return unit.job === 'boss' ? 1.24 : 1.12;
 }
 
 export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
   const s = scale * unitScale(unit);
   const flip = (unit.facing === 'N' || unit.facing === 'E') ? 1 : -1;
   const away = unit.facing === 'N' || unit.facing === 'E';
-  const bob = opts.still ? 0 : Math.sin(t / 420 + unit.id * 1.7) * 1.6;
+  const bob = opts.still ? 0 : Math.sin(t / 420 + unit.id * 1.7) * 1.7;
+  const sway = opts.still ? 0 : Math.sin(t / 640 + unit.id * 2.1) * 2.4;
   const c = unit.color, a = unit.accent;
   ctx.save();
   ctx.translate(sx, sy);
-  // ground shadow
-  ell(ctx, 0, 2, 26 * s, 9 * s, 'rgba(10,6,18,0.42)', false);
+  ell(ctx, 0, 3, 30 * s, 10.5 * s, 'rgba(8,5,16,0.45)', false); // contact shadow
+  ell(ctx, 0, 3, 19 * s, 6.5 * s, 'rgba(8,5,16,0.35)', false);
   ctx.scale(flip * s, s);
   ctx.translate(0, bob);
-  const skin = unit.side === 'party' ? '#f0c297' : '#c9b8a6';
+  const skin = unit.side === 'party' ? '#f2c79b' : '#cfc0ab';
 
   if (unit.job === 'knight' || unit.job === 'husk') {
-    const armor = unit.job === 'knight' ? c : '#9a5a40';
-    const trim = unit.job === 'knight' ? '#cfe3ff' : '#5c3a2e';
-    poly(ctx, [[-13, -6], [-4, -6], [-5, -30], [-14, -30]], shade(armor, 0.55)); // legs
-    poly(ctx, [[4, -6], [13, -6], [14, -30], [5, -30]], shade(armor, 0.7));
-    poly(ctx, [[-16, -28], [16, -28], [13, -58], [-13, -58]], armor); // cuirass
-    poly(ctx, [[-16, -28], [0, -28], [0, -58], [-13, -58]], shade(armor, 1.18));
-    poly(ctx, [[-16, -38], [16, -38], [15, -44], [-15, -44]], trim, false); // belt band
-    ell(ctx, -17, -56, 9, 8, shade(armor, 0.8)); // pauldrons
-    ell(ctx, 17, -56, 9, 8, shade(armor, 0.95));
-    limb(ctx, 17, -54, 27, -38, 8, shade(armor, 0.85)); // sword arm
-    limb(ctx, 27, -38, 40, -58, 4.5, '#e8eef7'); // blade
-    poly(ctx, [[23, -42], [31, -34], [27, -30], [19, -38]], a); // guard
-    if (unit.job === 'knight') {
-      poly(ctx, [[-30, -62], [-12, -62], [-13, -34], [-21, -24], [-29, -34]], '#2c5ea8'); // shield
-      poly(ctx, [[-26, -58], [-16, -58], [-17, -38], [-21, -31], [-25, -38]], a);
-      ell(ctx, -21, -48, 4.5, 4.5, '#ffe9a8');
-    } else {
-      limb(ctx, -17, -54, -28, -40, 8, shade(armor, 0.8));
-      limb(ctx, -28, -40, -38, -56, 4, '#7a4a2b'); // axe haft
-      poly(ctx, [[-46, -66], [-30, -62], [-32, -48], [-44, -50]], '#cfd6e2'); // axe head
+    const knight = unit.job === 'knight';
+    const armor = knight ? '#7d9cc4' : '#9a5a40';
+    const cloth = knight ? c : '#6e3b2a';
+    cape(ctx, knight ? '#a83232' : '#4a2c20', sway);
+    boots(ctx, knight ? '#4a5a74' : '#4c3423');
+    poly(ctx, [[-14, -14], [14, -14], [13, -30], [-13, -30]], shade(cloth, 0.85)); // faulds/skirt
+    poly(ctx, [[-14, -14], [0, -14], [0, -30], [-13, -30]], shade(cloth, 1.05), false);
+    poly(ctx, [[-17, -28], [17, -28], [15, -58], [-15, -58]], armor); // cuirass
+    poly(ctx, [[-17, -28], [0, -28], [0, -58], [-15, -58]], shade(armor, 1.22), false);
+    poly(ctx, [[-15, -58], [15, -58], [14, -50], [-14, -50]], shade(armor, 0.78), false); // chest shadow
+    poly(ctx, [[-17, -36], [17, -36], [16.5, -42], [-16.5, -42]], knight ? '#8a5a33' : '#3e2a1c', false); // belt
+    ell(ctx, 0, -39, 4, 3.4, a); // buckle
+    if (knight) { // tabard stripe + emblem
+      poly(ctx, [[-5, -58], [5, -58], [4, -28], [-4, -28]], '#e8e3d3', false);
+      poly(ctx, [[0, -55], [3.4, -49], [0, -43], [-3.4, -49]], a, false);
     }
-    ell(ctx, 0, -68, 11, 12, skin); // head
-    poly(ctx, [[-12, -72], [12, -72], [10, -84], [-10, -84]], shade(armor, 1.1)); // helm
-    poly(ctx, [[-12, -72], [12, -72], [12, -66], [-12, -66]], shade(armor, 0.75));
-    if (!away) { ell(ctx, -4, -68, 1.8, 2.4, INK, false); ell(ctx, 4, -68, 1.8, 2.4, INK, false); }
-    if (unit.job === 'knight') {
-      poly(ctx, [[-3, -84], [3, -84], [10, -98], [2, -100], [-8, -94]], a); // plume
+    ell(ctx, -18, -56, 10, 9, shade(armor, 0.88)); // pauldrons
+    ell(ctx, 18, -56, 10, 9, shade(armor, 1.02));
+    ell(ctx, -19, -59, 5, 3.6, shade(armor, 1.3), false);
+    ell(ctx, 17, -59, 5, 3.6, shade(armor, 1.35), false);
+    limb(ctx, 18, -54, 29, -40, 9, shade(armor, 0.9)); // sword arm
+    ell(ctx, 29, -40, 4.6, 4.6, skin); // hand
+    limb(ctx, 29, -40, 44, -72, 5.5, '#eef3fb'); // blade
+    limb(ctx, 32, -47, 44, -72, 1.8, '#aebfd6');
+    poly(ctx, [[22, -46], [33, -36], [29, -31], [18, -41]], a); // crossguard
+    if (knight) { // big heater shield
+      poly(ctx, [[-36, -66], [-14, -66], [-15, -36], [-25, -22], [-35, -36]], '#2c5ea8');
+      poly(ctx, [[-36, -66], [-25, -66], [-25, -22], [-35, -36]], '#3f7fd6', false);
+      poly(ctx, [[-32, -62], [-18, -62], [-19, -38], [-25, -28], [-31, -38]], a, false);
+      ell(ctx, -25, -50, 5, 5, '#ffe9a8');
+      poly(ctx, [[-25, -58], [-22.6, -50], [-25, -42], [-27.4, -50]], '#fff3c4', false);
+    } else { // husk axe + tattered arm
+      limb(ctx, -18, -54, -30, -40, 9, shade(armor, 0.82));
+      ell(ctx, -30, -40, 4.4, 4.4, skin);
+      limb(ctx, -30, -40, -42, -68, 4.6, '#6b4a2f');
+      poly(ctx, [[-54, -78], [-34, -72], [-36, -54], [-52, -56]], '#cfd6e2');
+      poly(ctx, [[-54, -78], [-44, -75], [-45, -57], [-52, -56]], '#eef3fb', false);
+    }
+    head(ctx, skin, knight ? '#6b4a2f' : '#3e2c20', away, knight ? {} : { eye: '#ffb03d' });
+    // helm band + crest / horns
+    poly(ctx, [[-17, -84], [17, -84], [16, -76], [-16, -76]], shade(armor, 1.05));
+    poly(ctx, [[-17, -84], [0, -84], [0, -76], [-16, -76]], shade(armor, 1.3), false);
+    if (knight) {
+      poly(ctx, [[-4, -84], [4, -84], [14, -104], [4, -107], [-9, -99]], a); // plume
+      poly(ctx, [[-2, -85], [3, -85], [9, -100], [2, -101]], shade(a, 1.25), false);
     } else {
-      poly(ctx, [[-11, -80], [-22, -90], [-12, -70]], '#e8dcc3'); // horns
-      poly(ctx, [[11, -80], [22, -90], [12, -70]], '#e8dcc3');
+      poly(ctx, [[-15, -84], [-30, -98], [-13, -72]], '#e8dcc3');
+      poly(ctx, [[15, -84], [30, -98], [13, -72]], '#e8dcc3');
+      poly(ctx, [[-6, -84], [6, -84], [0, -96]], shade(armor, 0.7));
     }
   } else if (unit.job === 'archer') {
-    poly(ctx, [[-11, -4], [-3, -4], [-4, -30], [-12, -30]], '#5a4632');
-    poly(ctx, [[3, -4], [11, -4], [12, -30], [4, -30]], '#6b543c');
-    poly(ctx, [[-14, -28], [14, -28], [11, -56], [-11, -56]], c); // tunic
-    poly(ctx, [[-14, -28], [14, -28], [13, -36], [-13, -36]], shade(c, 0.7));
-    poly(ctx, [[-11, -56], [11, -56], [0, -40]], a); // chest strap V
-    limb(ctx, -12, -52, -24, -40, 7, shade(c, 0.85));
-    limb(ctx, 12, -52, 24, -44, 7, shade(c, 0.95));
-    ctx.beginPath(); // bow
-    ctx.arc(30, -48, 24, -1.25, 1.25);
-    ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(30, -48, 24, -1.25, 1.25);
-    ctx.strokeStyle = '#8a5a33'; ctx.lineWidth = 3.4; ctx.stroke();
-    limb(ctx, 37.5, -70, 37.5, -26, 1.4, '#f5f0dc');
-    limb(ctx, 14, -48, 40, -48, 2.4, '#e8dcc3'); // nocked arrow
-    poly(ctx, [[40, -52], [48, -48], [40, -44]], '#cfd6e2');
-    poly(ctx, [[-18, -60], [-8, -62], [-10, -40], [-19, -42]], '#7a4a2b'); // quiver
-    limb(ctx, -15, -62, -18, -74, 2, '#e8dcc3');
-    limb(ctx, -11, -62, -12, -75, 2, '#e8dcc3');
-    ell(ctx, 0, -66, 10.5, 11.5, skin);
-    poly(ctx, [[-13, -62], [-9, -82], [4, -88], [13, -76], [12, -60], [6, -68], [-6, -68]], shade(c, 0.8)); // hood
-    if (!away) { ell(ctx, -3.5, -66, 1.7, 2.3, INK, false); ell(ctx, 3.5, -66, 1.7, 2.3, INK, false); }
+    cape(ctx, '#2c6e46', sway);
+    boots(ctx, '#6b4a2f');
+    poly(ctx, [[-14, -14], [14, -14], [12, -32], [-12, -32]], '#7a5c3a'); // leggings skirt
+    poly(ctx, [[-16, -30], [16, -30], [14, -58], [-14, -58]], c); // tunic
+    poly(ctx, [[-16, -30], [0, -30], [0, -58], [-14, -58]], shade(c, 1.2), false);
+    poly(ctx, [[-16, -38], [16, -38], [15.5, -44], [-15.5, -44]], '#5a4632', false);
+    ell(ctx, 0, -41, 3.6, 3, a, false);
+    poly(ctx, [[-14, -58], [14, -58], [0, -44]], a); // scarf V
+    poly(ctx, [[-14, -58], [0, -58], [0, -44]], shade(a, 1.18), false);
+    poly(ctx, [[-22, -64], [-11, -66], [-13, -38], [-23, -40]], '#8a5a33'); // quiver
+    limb(ctx, -19, -64, -23, -80, 2.4, '#e8dcc3');
+    limb(ctx, -14, -65, -15, -82, 2.4, '#e8dcc3');
+    poly(ctx, [[-23, -84], [-19, -78], [-26, -77]], '#cfd6e2', false);
+    limb(ctx, -14, -54, -26, -42, 8.5, shade(c, 0.9));
+    ell(ctx, -26, -42, 4.2, 4.2, skin);
+    limb(ctx, 14, -54, 27, -48, 8.5, shade(c, 1.0));
+    ell(ctx, 27, -48, 4.2, 4.2, skin);
+    ctx.beginPath(); ctx.arc(34, -52, 27, -1.3, 1.3); // bow
+    ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(34, -52, 27, -1.3, 1.3);
+    ctx.strokeStyle = '#8a5a33'; ctx.lineWidth = 4; ctx.stroke();
+    limb(ctx, 41, -78, 41, -26, 1.5, '#f5f0dc'); // string
+    limb(ctx, 12, -52, 44, -52, 2.6, '#e8dcc3'); // arrow
+    poly(ctx, [[44, -56.5], [54, -52], [44, -47.5]], '#eef3fb');
+    poly(ctx, [[12, -52], [18, -57], [18, -47]], a, false);
+    head(ctx, skin, '#d9a441', away);
+    // hood over hair
+    poly(ctx, [[-18, -70], [-17, -88], [-6, -97], [8, -96], [17, -86], [17, -72], [12, -82], [4, -88], [-7, -88], [-13, -80]], shade(c, 0.85));
+    poly(ctx, [[-17, -88], [-6, -97], [2, -96], [-6, -87], [-13, -82]], shade(c, 1.12), false);
+    poly(ctx, [[8, -96], [20, -104], [15, -90]], shade(c, 0.75)); // hood tip
   } else if (unit.job === 'mage' || unit.job === 'acolyte') {
-    const robe = c;
-    poly(ctx, [[-19, -2], [19, -2], [12, -56], [-12, -56]], robe); // robe
-    poly(ctx, [[-19, -2], [0, -2], [0, -56], [-12, -56]], shade(robe, 1.16));
-    poly(ctx, [[-16, -14], [16, -14], [15, -20], [-15, -20]], a, false); // hem band
-    poly(ctx, [[-12, -56], [12, -56], [0, -38]], shade(robe, 0.72)); // collar
-    limb(ctx, 12, -52, 24, -42, 7, shade(robe, 0.9));
-    limb(ctx, 24, -10, 24, -78, 4, '#6b4a2f'); // staff
-    const glow = 0.75 + 0.25 * Math.sin(t / 300 + unit.id);
-    ell(ctx, 24, -84, 9 * glow + 3, 9 * glow + 3, unit.job === 'mage' ? 'rgba(255,138,61,0.35)' : 'rgba(120,230,220,0.35)', false);
-    ell(ctx, 24, -84, 6.5, 6.5, unit.job === 'mage' ? '#ffb066' : '#a8ece4');
-    limb(ctx, -12, -52, -22, -38, 7, shade(robe, 0.82));
-    ell(ctx, 0, -66, 10.5, 11.5, skin);
-    if (unit.job === 'mage') {
-      poly(ctx, [[-17, -74], [17, -74], [12, -68], [-12, -68]], shade(robe, 0.78)); // hat brim
-      poly(ctx, [[-11, -74], [11, -74], [4, -104], [-6, -100]], robe); // tall hat
-      poly(ctx, [[-11, -74], [11, -74], [10, -80], [-10, -80]], a);
-      if (!away) { ell(ctx, -3.5, -66, 1.7, 2.3, INK, false); ell(ctx, 3.5, -66, 1.7, 2.3, INK, false); }
-      poly(ctx, [[-5, -58], [5, -58], [0, -44]], '#e8e3d3'); // beard
+    const mage = unit.job === 'mage';
+    cape(ctx, shade(c, 0.8), sway);
+    poly(ctx, [[-21, -2], [21, -2], [14, -58], [-14, -58]], c); // robe
+    poly(ctx, [[-21, -2], [0, -2], [0, -58], [-14, -58]], shade(c, 1.18), false);
+    poly(ctx, [[-19, -12], [19, -12], [17.5, -20], [-17.5, -20]], a, false); // hem band
+    poly(ctx, [[-15, -40], [15, -40], [14, -46], [-14, -46]], shade(c, 0.7), false); // sash
+    ell(ctx, 0, -43, 3.8, 3.2, a, false);
+    poly(ctx, [[-14, -58], [14, -58], [0, -40]], shade(c, 0.68)); // collar
+    poly(ctx, [[-14, -58], [0, -58], [0, -40]], shade(c, 0.85), false);
+    if (!mage) { // drowned fins / seaweed trim
+      poly(ctx, [[-20, -24], [-27, -38], [-15, -34]], '#57b8a8');
+      poly(ctx, [[20, -24], [27, -38], [15, -34]], '#57b8a8');
+    }
+    limb(ctx, -14, -54, -26, -40, 8.5, shade(c, 0.88));
+    ell(ctx, -26, -40, 4.2, 4.2, skin);
+    limb(ctx, 14, -54, 27, -44, 8.5, shade(c, 0.98));
+    limb(ctx, 27, -6, 27, -84, 4.6, '#6b4a2f'); // staff
+    ell(ctx, 27, -44, 4.4, 4.4, skin);
+    const glow = 0.78 + 0.22 * Math.sin(t / 300 + unit.id);
+    ell(ctx, 27, -92, 13 * glow, 13 * glow, mage ? 'rgba(255,138,61,0.32)' : 'rgba(120,230,220,0.32)', false);
+    ell(ctx, 27, -92, 7.5, 7.5, mage ? '#ffb066' : '#a8ece4');
+    ell(ctx, 24.5, -95, 2.6, 2.6, '#fff7e0', false);
+    poly(ctx, [[20, -84], [34, -84], [30, -78], [24, -78]], '#8a6a3b'); // orb cup
+    head(ctx, skin, mage ? '#e8e3d3' : '#2e4a4a', away, mage ? {} : { eye: '#7fe8dc' });
+    if (mage) {
+      poly(ctx, [[-7, -60], [7, -60], [0, -42]], '#e8e3d3'); // beard
+      poly(ctx, [[-20, -82], [20, -82], [15, -75], [-15, -75]], shade(c, 0.75)); // hat brim
+      poly(ctx, [[-13, -82], [13, -82], [10, -104], [20, -112], [4, -110], [-6, -104]], c); // bent tall hat
+      poly(ctx, [[-13, -82], [0, -82], [-2, -106], [-6, -104]], shade(c, 1.2), false);
+      poly(ctx, [[-13, -82], [13, -82], [12, -88], [-12, -88]], a, false);
+      ell(ctx, 0, -85, 3, 2.6, '#ffe9a8', false);
     } else {
-      poly(ctx, [[-13, -60], [-10, -84], [8, -88], [14, -72], [11, -58], [5, -68], [-6, -68]], shade(robe, 0.75));
-      if (!away) { ell(ctx, -3.5, -66, 1.9, 2.5, '#a8ece4', false); ell(ctx, 3.5, -66, 1.9, 2.5, '#a8ece4', false); }
+      poly(ctx, [[-18, -66], [-17, -88], [-5, -97], [10, -95], [18, -84], [17, -64], [11, -80], [3, -87], [-8, -86], [-13, -76]], shade(c, 0.72));
+      poly(ctx, [[-17, -88], [-5, -97], [3, -95], [-5, -85], [-12, -79]], shade(c, 0.95), false);
+      if (!away) poly(ctx, [[-8, -62], [8, -62], [5, -54], [-5, -54]], '#bfe8e2', false); // pale mask
     }
   } else if (unit.job === 'cleric') {
-    poly(ctx, [[-18, -2], [18, -2], [12, -56], [-12, -56]], c); // white robe
-    poly(ctx, [[-18, -2], [0, -2], [0, -56], [-12, -56]], '#fffaf0');
-    poly(ctx, [[-15, -16], [15, -16], [14, -23], [-14, -23]], a, false);
-    poly(ctx, [[-12, -56], [12, -56], [8, -34], [-8, -34]], '#f7e8bd'); // stole
-    ell(ctx, 0, -46, 5, 5, a); // sun medallion
-    limb(ctx, 12, -52, 24, -40, 7, '#efe6cf');
-    limb(ctx, 24, -40, 30, -60, 4, '#8a6a3b'); // mace haft
-    ell(ctx, 31, -66, 8, 8, '#d9b84f');
-    ell(ctx, 31, -66, 3.5, 3.5, '#fff3c4', false);
-    limb(ctx, -12, -52, -23, -40, 7, '#e6dcc2');
-    ell(ctx, -24, -38, 6, 6, 'rgba(255,233,168,0.55)', false); // healing light in hand
-    ell(ctx, 0, -66, 10.5, 11.5, skin);
-    poly(ctx, [[-12, -70], [-8, -86], [8, -86], [12, -70], [6, -76], [-6, -76]], '#7a4a2b'); // hair
-    poly(ctx, [[-11, -76], [11, -76], [11, -71], [-11, -71]], a); // circlet
-    ell(ctx, 0, -73.5, 2.6, 2.6, '#fff3c4', false);
-    if (!away) { ell(ctx, -3.5, -66, 1.7, 2.3, INK, false); ell(ctx, 3.5, -66, 1.7, 2.3, INK, false); }
+    cape(ctx, '#d9c9a0', sway);
+    poly(ctx, [[-20, -2], [20, -2], [14, -58], [-14, -58]], c); // white robe
+    poly(ctx, [[-20, -2], [0, -2], [0, -58], [-14, -58]], '#fffaf0', false);
+    poly(ctx, [[-18, -12], [18, -12], [16.5, -20], [-16.5, -20]], a, false);
+    poly(ctx, [[-13, -58], [13, -58], [9, -32], [-9, -32]], '#f7e8bd'); // stole
+    poly(ctx, [[-13, -58], [0, -58], [0, -32], [-9, -32]], '#fff3d6', false);
+    ell(ctx, 0, -47, 6, 6, a); // sun medallion
+    poly(ctx, [[0, -55], [2.2, -47], [0, -39], [-2.2, -47]], '#fff3c4', false);
+    poly(ctx, [[-8, -47], [8, -47], [8, -44.8], [-8, -44.8]], '#fff3c4', false);
+    limb(ctx, -14, -54, -27, -42, 8.5, '#efe6cf');
+    ell(ctx, -27, -42, 4.2, 4.2, skin);
+    ell(ctx, -27, -42, 9, 9, 'rgba(255,233,168,0.4)', false); // healing light
+    limb(ctx, 14, -54, 27, -42, 8.5, '#f5eedd');
+    limb(ctx, 27, -42, 34, -66, 4.6, '#8a6a3b'); // mace
+    ell(ctx, 27, -42, 4.4, 4.4, skin);
+    ell(ctx, 35, -72, 9.5, 9.5, '#d9b84f');
+    ell(ctx, 32, -75, 3.6, 3.6, '#fff3c4', false);
+    poly(ctx, [[35, -86], [38, -72], [35, -58], [32, -72]], '#f2d67c', false);
+    head(ctx, skin, '#7a4a2b', away);
+    poly(ctx, [[-16, -88], [16, -88], [16, -82], [-16, -82]], a); // circlet
+    ell(ctx, 0, -85, 3.2, 3.2, '#fff3c4', false);
+    poly(ctx, [[-18, -70], [-14, -72], [-15, -46], [-19, -44]], '#7a4a2b'); // long hair sides
+    poly(ctx, [[18, -70], [14, -72], [15, -46], [19, -44]], '#7a4a2b');
   } else if (unit.job === 'boss') {
-    poly(ctx, [[-26, -4], [26, -4], [18, -64], [-18, -64]], '#4a3428'); // great cape-robe
-    poly(ctx, [[-26, -4], [0, -4], [0, -64], [-18, -64]], '#5d4232');
-    poly(ctx, [[-22, -18], [22, -18], [20, -27], [-20, -27]], a, false);
-    poly(ctx, [[-20, -62], [20, -62], [16, -92], [-16, -92]], '#6e5636'); // breastplate
-    poly(ctx, [[-20, -62], [0, -62], [0, -92], [-16, -92]], '#856a42');
-    ell(ctx, 0, -78, 8, 8, a); // bell emblem
-    ell(ctx, -21, -90, 11, 10, '#7d6238'); // pauldrons
-    ell(ctx, 21, -90, 11, 10, '#8f7244');
-    limb(ctx, 21, -88, 36, -70, 11, '#6e5636'); // hammer arm
-    limb(ctx, 36, -46, 36, -104, 6, '#5a4632');
-    poly(ctx, [[22, -116], [50, -116], [50, -94], [22, -94]], '#a8895a'); // hammer head
-    poly(ctx, [[22, -116], [50, -116], [50, -108], [22, -108]], '#c9a86a');
-    limb(ctx, -21, -88, -34, -66, 11, '#63502f');
-    // chains across the chest
-    for (let i = 0; i < 5; i++) ell(ctx, -14 + i * 7, -88 + (i % 2) * 5, 3.4, 3.4, '#3c3f4a');
-    // the bell helm
-    poly(ctx, [[-19, -96], [19, -96], [15, -128], [6, -138], [-6, -138], [-15, -128]], '#b08d4f');
-    poly(ctx, [[-19, -96], [0, -96], [0, -138], [-6, -138], [-15, -128]], '#c9a86a');
-    poly(ctx, [[-20, -100], [20, -100], [20, -93], [-20, -93]], '#8a6a3b');
-    ell(ctx, 0, -141, 6, 5, '#8a6a3b'); // crown loop
+    cape(ctx, '#5e2430', sway);
+    poly(ctx, [[-28, -2], [28, -2], [20, -62], [-20, -62]], '#4a3428'); // great robe
+    poly(ctx, [[-28, -2], [0, -2], [0, -62], [-20, -62]], '#5d4232', false);
+    poly(ctx, [[-25, -14], [25, -14], [23, -24], [-23, -24]], a, false);
+    poly(ctx, [[-22, -60], [22, -60], [18, -90], [-18, -90]], '#6e5636'); // breastplate
+    poly(ctx, [[-22, -60], [0, -60], [0, -90], [-18, -90]], '#8a6f45', false);
+    poly(ctx, [[-18, -90], [18, -90], [17, -82], [-17, -82]], '#54402a', false);
+    // bell emblem on chest
+    poly(ctx, [[-7, -66], [7, -66], [5, -78], [0, -82], [-5, -78]], a);
+    ell(ctx, 0, -64, 2.6, 2.2, '#fff3c4', false);
+    for (let i = 0; i < 6; i++) ell(ctx, -16 + i * 6.4, -86 + (i % 2) * 4.5, 3.6, 3.6, '#3c3f4a'); // chain
+    ell(ctx, -23, -88, 12, 10.5, '#7d6238'); // pauldrons
+    ell(ctx, 23, -88, 12, 10.5, '#96793f');
+    ell(ctx, -24, -92, 6, 4, '#b08d4f', false);
+    ell(ctx, 22, -92, 6, 4, '#c9a86a', false);
+    limb(ctx, -23, -86, -38, -64, 12, '#63502f');
+    ell(ctx, -38, -64, 5.4, 5.4, '#cfc0ab');
+    limb(ctx, 23, -86, 39, -68, 12, '#6e5636'); // hammer arm
+    limb(ctx, 39, -40, 39, -100, 6.5, '#5a4632');
+    ell(ctx, 39, -68, 5.6, 5.6, '#cfc0ab');
+    poly(ctx, [[23, -112], [55, -112], [55, -88], [23, -88]], '#a8895a'); // hammer head
+    poly(ctx, [[23, -112], [55, -112], [55, -102], [23, -102]], '#c9a86a', false);
+    poly(ctx, [[23, -96], [55, -96], [55, -88], [23, -88]], '#7d6238', false);
+    ell(ctx, 39, -100, 4, 4, a, false);
+    // the bell helm — huge, bronze, glowing slit eyes
+    poly(ctx, [[-21, -90], [21, -90], [16, -122], [7, -132], [-7, -132], [-16, -122]], '#b08d4f');
+    poly(ctx, [[-21, -90], [0, -90], [0, -132], [-7, -132], [-16, -122]], '#cda967', false);
+    poly(ctx, [[-22, -95], [22, -95], [22, -87], [-22, -87]], '#8a6a3b');
+    poly(ctx, [[-19, -108], [19, -108], [18, -103], [-18, -103]], 'rgba(90,64,32,0.55)', false);
+    ell(ctx, 0, -135, 6.5, 5, '#8a6a3b'); // crown loop
+    ell(ctx, 0, -135, 3, 2.2, '#3a2a18', false);
     if (!away) {
-      ell(ctx, -7, -112, 3.2, 2.2, '#ffd166', false); // glowing eye slit
-      ell(ctx, 7, -112, 3.2, 2.2, '#ffd166', false);
-      poly(ctx, [[-9, -102], [9, -102], [5, -97], [-5, -97]], '#2c1e14', false);
+      ell(ctx, -8, -106, 3.8, 2.4, '#ffd166', false);
+      ell(ctx, 8, -106, 3.8, 2.4, '#ffd166', false);
+      poly(ctx, [[-10, -97], [10, -97], [6, -91], [-6, -91]], '#241708', false);
     } else {
-      poly(ctx, [[-3, -132], [3, -132], [3, -104], [-3, -104]], '#8a6a3b', false);
+      poly(ctx, [[-3.5, -128], [3.5, -128], [3.5, -98], [-3.5, -98]], '#8a6a3b', false);
     }
   }
   ctx.restore();
@@ -189,11 +277,11 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
 export function drawFacingArrow(ctx, unit, sx, sy, scale) {
   const dirs = { N: [0.86, -0.5], S: [-0.86, 0.5], E: [0.86, 0.5], W: [-0.86, -0.5] };
   const [dx, dy] = dirs[unit.facing];
-  const r = 34 * scale * (unit.job === 'boss' ? 1.4 : 1);
-  const x = sx + dx * r, y = sy + dy * r * 0.62 + 4;
+  const r = 38 * scale * (unit.job === 'boss' ? 1.35 : 1);
+  const x = sx + dx * r, y = sy + dy * r * 0.62 + 5;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy * 0.62, dx));
-  poly(ctx, [[15, 0], [-8, -10], [-3, 0], [-8, 10]], unit.side === 'party' ? '#ffe9a8' : '#ff8a76');
+  poly(ctx, [[17, 0], [-9, -11], [-3.5, 0], [-9, 11]], unit.side === 'party' ? '#ffe9a8' : '#ff8a76');
   ctx.restore();
 }
