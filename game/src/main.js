@@ -7,7 +7,7 @@ import {
 } from './sim.js';
 import { takeEnemyTurn } from './ai.js';
 import { render, screenToTile, isoToScreen, W, H } from './render.js';
-import { unitScale } from './art.js';
+import { unitScale, spritesReady } from './art.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
 const canvas = document.getElementById('game');
@@ -313,7 +313,7 @@ function frame(now) {
   }
   updateMoveAnim(now);
   buttons = render(ctx, state, view);
-  if (shot) window.__shotReady = true;
+  if (shot && spritesReady()) window.__shotReady = true; // wait for sprite PNGs, not the fallback
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

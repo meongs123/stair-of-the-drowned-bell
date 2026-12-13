@@ -729,7 +729,7 @@ function drawPropsFor(ctx, s, t) {
     else if (p.kind === 'banner') drawBannerPost(ctx, sx + p.dx, sy + p.dy, t, p.x + p.y);
   }
 }
-const HEAD_TOP = { boss: 162, mage: 110, knight: 102, husk: 100, archer: 96, acolyte: 96, cleric: 94 };
+const HEAD_TOP = { boss: 156, mage: 120, knight: 112, husk: 110, archer: 108, acolyte: 112, cleric: 108 }; // sprite heights + HP-bar gap
 function hpBar(ctx, unit, sx, sy, w) {
   const frac = Math.max(0, unit.hp / unit.maxHp);
   ctx.fillStyle = 'rgba(14,10,22,0.88)';
@@ -1060,7 +1060,7 @@ function drawTopBar(ctx, state, view, t) {
     ctx.stroke();
     ctx.save();
     ctx.beginPath(); ctx.roundRect(x + 2, 24, slotW - 4, 38, 8); ctx.clip();
-    drawUnit(ctx, { ...u, facing: 'S' }, x + slotW / 2, 66, u.job === 'boss' ? 0.29 : 0.45, t, { still: true });
+    drawUnit(ctx, { ...u, facing: 'S' }, x + slotW / 2, 66, u.job === 'boss' ? 0.25 : 0.36, t, { still: true });
     ctx.restore();
     ctx.fillStyle = 'rgba(16,11,28,0.88)';
     ctx.fillRect(x + 3, 52, slotW - 6, 10);
@@ -1162,7 +1162,7 @@ function drawRightPanel(ctx, state, view, t) {
     ctx.beginPath(); ctx.roundRect(1130, y - 15, 134, 30, 7); ctx.clip();
     ctx.fillStyle = u.alive ? 'rgba(255,255,255,0.08)' : 'rgba(255,60,50,0.18)';
     ctx.fillRect(1130, y - 15, 134, 30);
-    drawUnit(ctx, { ...u, facing: 'S' }, 1148, y + 17, 0.37, t, { still: true });
+    drawUnit(ctx, { ...u, facing: 'S' }, 1148, y + 17, 0.30, t, { still: true });
     ctx.restore();
     text(ctx, u.title, 1168, y + 1, 12.5, u.alive ? '#fff' : '#ff9a90', 'left', '800', 'Arial, sans-serif');
     text(ctx, u.alive ? `${u.hp}/${u.maxHp}` : 'FALLEN', 1256, y + 1, 12.5, u.alive ? '#a8ffc9' : '#ff9a90', 'right', '800', 'Arial, sans-serif');

@@ -214,7 +214,7 @@ function pauldron(ctx, x, y, base, trim) {
 }
 
 export function unitScale(unit) {
-  return unit.job === 'boss' ? 1.11 : 0.91; // -9% boss / -17% normal vs v3
+  return unit.job === 'boss' ? 1.35 : 0.95; // pick-ellipse scale; boss looms ~1.4x
 }
 
 function drawUnitRaw(ctx, unit, sx, sy, scale, t, opts = {}) {
@@ -568,30 +568,90 @@ export function drawFacingArrow(ctx, unit, sx, sy, scale) {
   ctx.restore();
 }
 
-// Sprite cache: painterly forms cost hundreds of gradients; render each
-// job/facing once at 2x into an offscreen, then blit with idle bob +
-// breathing transform. Cape sway / orb glow freeze at a neutral phase.
-const spriteCache = new Map();
-const SPR_W = 260, SPR_H = 280, SPR_AX = 130, SPR_AY = 262, SPR_SS = 2;
+// ---- Agnes sprite units (v5): original chibi sprites, white-bg cutouts in
+// game/assets/<job>.png, heights normalized (boss 1.35x). Base pose is
+// three-quarter front facing viewer-left = S/W facing; N/E (away) flips
+// horizontally, darkens, and gets a cape panel behind the body so the back
+// view reads as cape + helm/hood instead of a mirrored face. Until an image
+// loads (or if it fails) the procedural painterly unit above is the fallback.
+const SPRITE_JOBS = ['knight', 'archer', 'mage', 'cleric', 'husk', 'acolyte', 'boss'];
+// display height in px at scale 1 (portrait/turn-order scale down from this)
+const SPRITE_H = { knight: 106, archer: 102, mage: 114, cleric: 102, husk: 104, acolyte: 106, boss: 148 };
+// body-centre anchor as a fraction of image width (weapons extend left, so
+// the bbox centre sits left of the body); feet anchor = image bottom.
+const SPRITE_AX = { knight: 0.56, archer: 0.52, mage: 0.58, cleric: 0.56, husk: 0.55, acolyte: 0.58, boss: 0.57 };
+const CAPE_COLOR = { knight: '#b23a3a', archer: '#2c6e46', mage: '#5a3d96', cleric: '#e3d3a8', husk: '#4a2c20', acolyte: '#1f5a5a', boss: '#6e2434' };
+const spriteImgs = {};   // job -> { img, back, settled }
+for (const job of SPRITE_JOBS) {
+  const entry = { img: new Image(), back: null, settled: false };
+  entry.img.onload = () => {
+    entry.settled = true;
+    // pre-render the darkened back variant once (tint via source-atop)
+    const c = document.createElement('canvas');
+    c.width = entry.img.naturalWidth; c.height = entry.img.naturalHeight;
+    const g = c.getContext('2d');
+    g.drawImage(entry.img, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(26,18,48,0.42)';
+    g.fillRect(0, 0, c.width, c.height);
+    entry.back = c;
+  };
+  entry.img.onerror = () => { entry.settled = true; };
+  entry.img.src = new URL(`../assets/${job}.png`, import.meta.url).href;
+  spriteImgs[job] = entry;
+}
+export function spritesReady() {
+  return SPRITE_JOBS.every((j) => spriteImgs[j].settled);
+}
+
 export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
-  const key = [unit.job, unit.facing, unit.side, unit.color, unit.accent].join('|');
-  let spr = spriteCache.get(key);
-  if (!spr) {
-    spr = document.createElement('canvas');
-    spr.width = SPR_W * SPR_SS; spr.height = SPR_H * SPR_SS;
-    const c = spr.getContext('2d');
-    c.scale(SPR_SS, SPR_SS);
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-    drawUnitRaw(c, unit, SPR_AX, SPR_AY, 1 / unitScale(unit), 900, { still: true });
-    spriteCache.set(key, spr);
+  const entry = spriteImgs[unit.job];
+  if (!entry || !entry.back) { // not loaded yet / failed: procedural fallback
+    drawUnitRaw(ctx, unit, sx, sy, scale, t, opts);
+    return;
   }
-  const s = scale * unitScale(unit);
-  const bob = opts.still ? 0 : Math.sin(t / 520 + unit.id * 1.7) * 1.25;
+  const away = unit.facing === 'N' || unit.facing === 'E';
+  const img = away ? entry.back : entry.img;
+  const h = (SPRITE_H[unit.job] ?? 104) * scale;
+  const w = h * (img.width / img.height);
+  const bob = opts.still ? 0 : Math.sin(t / 520 + unit.id * 1.7) * 1.25 * scale;
   const breath = opts.still ? 0 : Math.sin(t / 900 + unit.id * 2.6) * 0.013;
   ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-  ctx.translate(sx, sy + bob * s);
-  ctx.scale(s, s * (1 + breath));
-  ctx.drawImage(spr, -SPR_AX, -SPR_AY, SPR_W, SPR_H);
+  // soft contact shadow + AO core (same recipe as the procedural units)
+  ctx.save(); ctx.translate(sx + 3.5 * scale, sy + 5 * scale); ctx.scale(1, 0.34);
+  const sr = (unit.job === 'boss' ? 54 : 40) * scale;
+  for (const [r, a0] of [[sr, 0.34], [sr * 0.65, 0.5]]) {
+    const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
+    sg.addColorStop(0, `rgba(8,5,16,${a0})`); sg.addColorStop(0.6, `rgba(8,5,16,${a0 * 0.55})`); sg.addColorStop(1, 'rgba(8,5,16,0)');
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fillStyle = sg; ctx.fill();
+  }
+  ctx.restore();
+  ctx.translate(sx, sy + bob);
+  ctx.scale(away ? -1 : 1, 1 + breath);
+  if (away) { // cape panel behind the body sells the back view
+    const cw = w * 0.235, top = -h * 0.64; // narrower than the body: only hem/sides peek out
+    const g = ctx.createLinearGradient(0, top, 0, 0);
+    const cc = CAPE_COLOR[unit.job] || '#54402e';
+    g.addColorStop(0, shade(cc, 1.05)); g.addColorStop(1, shade(cc, 0.62));
+    ctx.fillStyle = g;
+    ctx.strokeStyle = 'rgba(58,34,22,0.7)'; ctx.lineWidth = 1.4 * scale;
+    ctx.beginPath();
+    ctx.moveTo(-cw, top);
+    ctx.quadraticCurveTo(-cw * 1.18, -h * 0.34, -cw * 0.92, -2);
+    ctx.quadraticCurveTo(-cw * 0.4, 3 * scale, 0, -1);
+    ctx.quadraticCurveTo(cw * 0.4, 3 * scale, cw * 0.92, -2);
+    ctx.quadraticCurveTo(cw * 1.18, -h * 0.34, cw, top);
+    ctx.quadraticCurveTo(0, top - h * 0.06, -cw, top);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,12,8,0.35)'; ctx.lineWidth = 1.6 * scale;
+    for (const f of [-0.45, 0, 0.45]) {
+      ctx.beginPath();
+      ctx.moveTo(cw * f, top + h * 0.05);
+      ctx.quadraticCurveTo(cw * f * 1.25, -h * 0.34, cw * f * 1.35, -4);
+      ctx.stroke();
+    }
+  }
+  ctx.drawImage(img, -(SPRITE_AX[unit.job] ?? 0.55) * w, -h + 2 * scale, w, h);
   ctx.restore();
 }

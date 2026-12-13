@@ -39,12 +39,16 @@ Simulation and rendering are separate: `game/src/sim.js` is pure, DOM-free
 and deterministic (seeded RNG in `rng.js`, arena and unit tables in
 `data.js`, enemy turns in `ai.js`); `render.js` only reads state and draws
 the layered stair — terraces, flood channel, braziers, banners, the great
-bell — and `art.js` builds each unit from multi-part canvas shapes so jobs
-read by silhouette. `tests/bot-sim.mjs` drives the real sim headlessly:
+bell — and `art.js` draws each unit from an original chibi sprite
+(`game/assets/<job>.png`, head ~1/3 of body, layered job outfit, painterly
+shading; the Bell Warden looms 1.35x) so jobs read by silhouette at a
+glance, flipping + darkening with a cape panel for back views and falling
+back to procedural multi-part canvas units until the PNGs load.
+`tests/bot-sim.mjs` drives the real sim headlessly:
 over 600 games per bot a random party wins **0.0%**, a greedy damage-first
 party that ignores the telegraph wins **1.3%**, and a toll-aware party
 wins **63.7%** — reading the striped tiles is the game. Sound is procedural
-WebAudio; no assets, no fonts, no network.
+WebAudio; no fonts, no network.
 
 ---
 
