@@ -79,7 +79,7 @@ function stageShot(name) {
       'Mira\'s turn — Mend a green ally, then scatter!',
     ];
   } else if (name === 'backstab') {
-    place(knight, 4, 2, 38, 'N'); place(archer, 2, 2, 27, 'E');
+    place(knight, 4, 2, 38, 'N'); place(archer, 1, 3, 27, 'E');
     place(mage, 3, 4, 25, 'N'); place(cleric, 5, 4, 24, 'N');
     place(bossU, 4, 1, 74, 'N'); place(huskA, 6, 3, 12, 'W');
     place(huskB, 6, 2, 0, 'S'); place(acolyte, 7, 1, 24, 'S');

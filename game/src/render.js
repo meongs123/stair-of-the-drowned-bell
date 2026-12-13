@@ -5,7 +5,7 @@ import { tileHeight, isWater, reachableTiles, attackTargets, activeUnit, timelin
 import { drawUnit, drawFacingArrow, unitScale } from './art.js';
 
 export const W = 1280, H = 720;
-const CX = 640, CY = 164, TW = 96, TH = 48, HS = 25;
+const CX = 640, CY = 178, TW = 96, TH = 48, HS = 25;
 const INK = '#191220';
 
 export function isoToScreen(x, y) {
@@ -134,7 +134,7 @@ function drawTile(ctx, state, x, y, t, highlights) {
   // top
   diamond(ctx, sx, sy);
   const water = isWater(x, y);
-  ctx.fillStyle = water ? '#1f6f7d' : ((x + y) % 2 ? TILE_TOP[h] : TILE_TOP2[h]);
+  ctx.fillStyle = water ? '#14424f' : ((x + y) % 2 ? TILE_TOP[h] : TILE_TOP2[h]);
   ctx.fill();
   ctx.strokeStyle = 'rgba(22,16,32,0.65)';
   ctx.lineWidth = 1.6;
@@ -190,6 +190,12 @@ function drawTile(ctx, state, x, y, t, highlights) {
       }
       ctx.restore();
       outlinedText(ctx, '!', sx, sy - 2, 26, '#ffe9a8');
+    }
+    if (hl.dot) {
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 7, 4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fill();
     }
     if (hl.cross) {
       ctx.strokeStyle = '#ffe1dc';
@@ -270,7 +276,7 @@ export function buildHighlights(state, view) {
   const unit = activeUnit(state);
   if (state.telegraph) {
     for (const tile of state.telegraph.tiles) {
-      hl.set(key(tile.x, tile.y), { fill: 'rgba(255,90,40,0.5)', border: '#ffb03d', stripes: true });
+      hl.set(key(tile.x, tile.y), { fill: 'rgba(255,80,30,0.58)', border: '#ff2e1f', stripes: true });
     }
   }
   if (unit && unit.side === 'party' && state.phase === 'play') {
@@ -292,7 +298,7 @@ export function buildHighlights(state, view) {
       if (!unit.moved) {
         for (const tile of reachableTiles(state, unit).values()) {
           if (!hl.has(key(tile.x, tile.y))) {
-            hl.set(key(tile.x, tile.y), { fill: 'rgba(56,150,255,0.40)', border: '#bfe0ff' });
+            hl.set(key(tile.x, tile.y), { fill: 'rgba(30,110,255,0.55)', border: '#ffffff', dot: true });
           }
         }
       }

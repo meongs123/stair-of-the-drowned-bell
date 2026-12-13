@@ -42,7 +42,7 @@ function shade(hex, f) {
 }
 
 export function unitScale(unit) {
-  return unit.job === 'boss' ? 1.22 : 1.08;
+  return unit.job === 'boss' ? 1.08 : 1.08;
 }
 
 export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
@@ -189,11 +189,11 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
 export function drawFacingArrow(ctx, unit, sx, sy, scale) {
   const dirs = { N: [0.86, -0.5], S: [-0.86, 0.5], E: [0.86, 0.5], W: [-0.86, -0.5] };
   const [dx, dy] = dirs[unit.facing];
-  const r = 30 * scale * (unit.job === 'boss' ? 1.5 : 1);
+  const r = 34 * scale * (unit.job === 'boss' ? 1.4 : 1);
   const x = sx + dx * r, y = sy + dy * r * 0.62 + 4;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy * 0.62, dx));
-  poly(ctx, [[11, 0], [-6, -7], [-2, 0], [-6, 7]], unit.side === 'party' ? '#ffd166' : '#ff7a66');
+  poly(ctx, [[15, 0], [-8, -10], [-3, 0], [-8, 10]], unit.side === 'party' ? '#ffe9a8' : '#ff8a76');
   ctx.restore();
 }
