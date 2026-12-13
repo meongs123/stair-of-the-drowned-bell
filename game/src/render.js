@@ -500,19 +500,29 @@ function drawTile(ctx, state, x, y, t, highlights) {
     ctx.lineWidth = 3;
     ctx.stroke();
     if (hl.stripes) {
+      // Tolling Doom hazard stripes: dark maroon bands on saturated orange,
+      // nothing like the flat blue move tiles or the solid red attack tiles.
       ctx.save();
       diamond(ctx, sx, sy, TW - 5, TH - 3);
       ctx.clip();
-      ctx.strokeStyle = 'rgba(255,240,210,0.9)';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(110,0,12,0.92)';
+      ctx.lineWidth = 8;
       for (let i = -3; i < 4; i++) {
         ctx.beginPath();
         ctx.moveTo(sx + i * 18 - 14, sy + 20);
         ctx.lineTo(sx + i * 18 + 14, sy - 20);
         ctx.stroke();
       }
+      ctx.strokeStyle = 'rgba(255,214,64,0.85)';
+      ctx.lineWidth = 2.4;
+      for (let i = -3; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(sx + i * 18 - 8, sy + 20);
+        ctx.lineTo(sx + i * 18 + 20, sy - 20);
+        ctx.stroke();
+      }
       ctx.restore();
-      outlinedText(ctx, '!', sx, sy - 2, 26, '#ffe9a8');
+      outlinedText(ctx, '!', sx, sy - 2, 30, '#fff3c4');
     }
     if (hl.dot) {
       ctx.beginPath();
@@ -633,11 +643,6 @@ function hpBar(ctx, unit, sx, sy, w) {
 export function buildHighlights(state, view) {
   const hl = new Map();
   const unit = activeUnit(state);
-  if (state.telegraph) {
-    for (const tile of state.telegraph.tiles) {
-      hl.set(key(tile.x, tile.y), { fill: 'rgba(255,80,30,0.58)', border: '#ff2e1f', stripes: true });
-    }
-  }
   if (unit && unit.side === 'party' && state.phase === 'play') {
     if (view.mode === 'ability') {
       if (unit.job === 'mage') {
@@ -668,7 +673,50 @@ export function buildHighlights(state, view) {
       }
     }
   }
+  // Tolling Doom wins over every other highlight: a blast tile must never
+  // read as a blue move tile, a green heal tile, or a plain red attack tile.
+  if (state.telegraph) {
+    for (const tile of state.telegraph.tiles) {
+      hl.set(key(tile.x, tile.y), { fill: 'rgba(255,52,8,0.82)', border: '#ffd23d', stripes: true });
+    }
+  }
   return hl;
+}
+
+// Second pass after units: re-stripe the blast zone over feet so the 3x3
+// stays unmistakable even where a unit stands in it (upper bodies untouched).
+function drawTelegraphOverlay(ctx, state) {
+  if (!state.telegraph) return;
+  for (const tile of state.telegraph.tiles) {
+    const { sx, sy } = isoToScreen(tile.x, tile.y);
+    ctx.save();
+    diamond(ctx, sx, sy, TW - 5, TH - 3);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,52,8,0.30)';
+    ctx.fillRect(sx - TW / 2, sy - TH / 2, TW, TH);
+    ctx.strokeStyle = 'rgba(110,0,12,0.55)';
+    ctx.lineWidth = 8;
+    for (let i = -3; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(sx + i * 18 - 14, sy + 20);
+      ctx.lineTo(sx + i * 18 + 14, sy - 20);
+      ctx.stroke();
+    }
+    ctx.restore();
+    diamond(ctx, sx, sy, TW - 5, TH - 3);
+    ctx.strokeStyle = '#ffd23d';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // warning badge at the front vertex, clear of the unit standing centre
+    ctx.beginPath();
+    ctx.arc(sx, sy + 17, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#c81e08';
+    ctx.fill();
+    ctx.strokeStyle = '#ffd23d';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    text(ctx, '!', sx, sy + 18, 15, '#fff3c4', 'center', '900', 'Arial, sans-serif');
+  }
 }
 
 export function render(ctx, state, view) {
@@ -723,6 +771,21 @@ export function render(ctx, state, view) {
     }
   }
 
+  drawTelegraphOverlay(ctx, state);
+  // active/target rings again over the blast stripes so they stay readable
+  for (const u of state.units) {
+    if (!u.alive || state.phase !== 'play') continue;
+    const isActive = unit && u.id === unit.id;
+    if (!isActive && !targetIds.has(u.id)) continue;
+    const { sx, sy } = isoToScreen(u.x, u.y);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 5, 44 * (u.job === 'boss' ? 1.3 : 1), 18 * (u.job === 'boss' ? 1.3 : 1), 0, 0, Math.PI * 2);
+    ctx.strokeStyle = isActive ? '#ffd166'
+      : unit && unit.job === 'cleric' && view.mode === 'ability' ? '#3ddc84' : '#ff4030';
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+  }
+
   // thin rain over the diorama (kept faint so tiles stay readable)
   ctx.strokeStyle = 'rgba(205,225,255,0.20)';
   ctx.lineWidth = 1.4;
@@ -750,10 +813,13 @@ export function render(ctx, state, view) {
     ctx.setLineDash([]);
   }
 
-  // popups (damage numbers, labels)
+  // popups (damage numbers, labels) — stacked above the unit's HP bar so
+  // the label never sits on the bar; clamped below the top panel for the boss
   for (const p of view.popups) {
     const { sx, sy } = isoToScreen(p.x, p.y);
-    const yy = sy - 152 - p.rise;
+    const hit = state.units.find((u) => u.alive && u.x === p.x && u.y === p.y);
+    const topY = sy - (hit && hit.job === 'boss' ? 184 : 128);
+    const yy = Math.max(92, topY - 46) - p.rise;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, p.ttl));
     outlinedText(ctx, p.text, sx, yy, p.big ? 38 : 27, p.color);
@@ -853,11 +919,12 @@ function drawLeftPanel(ctx, state, view, buttons, t) {
     unit ? 'A · ' + (unit.acted ? 'already acted' : unit.abilityCd > 0 ? 'cooling down' : 'click a lit target') : '',
     partyTurn && !unit.acted && unit.abilityCd === 0, view.mode === 'ability' ? 'rgba(139,95,214,0.95)' : 'rgba(95,63,168,0.92)');
   button(ctx, buttons, 'wait', 16, 390, 134, 46, 'WAIT', 'W · return sooner', partyTurn, 'rgba(46,110,84,0.92)');
-  text(ctx, 'Blue tile = move', cxp, 458, 12.5, '#bfe0ff', 'center', '700', 'Arial, sans-serif');
-  text(ctx, 'Red foe = attack', cxp, 479, 12.5, '#ffb3ab', 'center', '700', 'Arial, sans-serif');
-  text(ctx, 'Arrows set facing', cxp, 500, 12.5, '#ffe9a8', 'center', '700', 'Arial, sans-serif');
-  text(ctx, 'Climb: high ground', cxp, 532, 12, '#a8ffc9', 'center', '700', 'Arial, sans-serif');
-  text(ctx, '+15% dmg / level', cxp, 551, 12, '#a8ffc9', 'center', '700', 'Arial, sans-serif');
+  text(ctx, 'Blue tile = move', cxp, 452, 12.5, '#bfe0ff', 'center', '700', 'Arial, sans-serif');
+  text(ctx, 'Red foe = attack', cxp, 472, 12.5, '#ffb3ab', 'center', '700', 'Arial, sans-serif');
+  text(ctx, 'Striped = blast zone', cxp, 492, 12, '#ffb03d', 'center', '900', 'Arial, sans-serif');
+  text(ctx, 'Arrows set facing', cxp, 512, 12.5, '#ffe9a8', 'center', '700', 'Arial, sans-serif');
+  text(ctx, 'Climb: high ground', cxp, 540, 12, '#a8ffc9', 'center', '700', 'Arial, sans-serif');
+  text(ctx, '+15% dmg / level', cxp, 559, 12, '#a8ffc9', 'center', '700', 'Arial, sans-serif');
   button(ctx, buttons, 'help', 16, 588, 64, 38, 'HELP', '', true, 'rgba(70,60,96,0.9)');
   button(ctx, buttons, 'restart', 86, 588, 64, 38, 'RESTART', '', true, 'rgba(70,60,96,0.9)');
 }
@@ -871,11 +938,11 @@ function drawRightPanel(ctx, state, view, t) {
   text(ctx, 'on the top platform', cxp, 159, 12, '#cbb8e8', 'center', 'italic 600');
   if (state.telegraph) {
     ctx.beginPath(); ctx.roundRect(1130, 174, 134, 66, 10);
-    ctx.fillStyle = 'rgba(255,90,40,0.3)'; ctx.fill();
-    ctx.strokeStyle = '#ffb03d'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,60,20,0.45)'; ctx.fill();
+    ctx.strokeStyle = '#ffd23d'; ctx.lineWidth = 2.4; ctx.stroke();
     text(ctx, '! TOLLING DOOM', cxp, 193, 13.5, '#ffe9a8', 'center', '900', 'Arial, sans-serif');
-    text(ctx, 'lit tiles blast next', cxp, 213, 11.5, '#fff', 'center', '700', 'Arial, sans-serif');
-    text(ctx, 'Warden turn — move!', cxp, 228, 11.5, '#fff', 'center', '700', 'Arial, sans-serif');
+    text(ctx, 'striped tiles blast', cxp, 213, 11.5, '#fff', 'center', '700', 'Arial, sans-serif');
+    text(ctx, 'next turn — move!', cxp, 228, 11.5, '#fff', 'center', '700', 'Arial, sans-serif');
   }
   text(ctx, 'THE CLIMB', cxp, 266, 12.5, '#ffd166', 'center', '900', 'Arial, sans-serif');
   const rules = [
@@ -959,8 +1026,9 @@ function drawEnd(ctx, state, buttons) {
     ['Caught in the toll', state.stats.aoeHits],
   ];
   rows.forEach(([k, v], i) => {
-    text(ctx, k, 505, 336 + i * 29, 16, '#cbb8e8', 'left', '600', 'Arial, sans-serif');
-    text(ctx, String(v), 775, 336 + i * 29, 16, '#fff', 'right', '900', 'Arial, sans-serif');
+    text(ctx, k, 505, 332 + i * 27, 16, '#cbb8e8', 'left', '600', 'Arial, sans-serif');
+    text(ctx, String(v), 775, 332 + i * 27, 16, '#fff', 'right', '900', 'Arial, sans-serif');
   });
-  button(ctx, buttons, 'restart', 540, 458, 200, 40, 'CLIMB AGAIN (R)', '', true, 'rgba(46,110,84,0.95)');
+  // clear of the last stat row (y 440): button sits in its own band
+  button(ctx, buttons, 'restart', 540, 462, 200, 38, 'CLIMB AGAIN (R)', '', true, 'rgba(46,110,84,0.95)');
 }
