@@ -81,13 +81,14 @@ function stageShot(name) {
   const knight = byJob('knight'), archer = byJob('archer'), mage = byJob('mage'), cleric = byJob('cleric');
   const bossU = byJob('boss'), huskA = byJob('husk', 0), huskB = byJob('husk', 1), acolyte = byJob('acolyte');
   if (name === 'battle') {
-    // spread across the stair so no two sprites/HP bars stack: knight+husk
-    // backstab pair left, archer clear on the bridge, mage/cleric front,
-    // doom zone over the empty right flank tiles beside her
-    place(knight, 1, 4, 31, 'N'); place(archer, 4, 5, 27, 'N');
-    place(mage, 7, 7, 19, 'N'); place(cleric, 0, 6, 29, 'N');
-    place(bossU, 4, 1, 132, 'S'); place(huskA, 1, 3, 21, 'N');
-    place(huskB, 7, 3, 32, 'S'); place(acolyte, 8, 1, 24, 'S');
+    // spread across the stair so no two sprites/HP bars stack: the backstab
+    // pair stands diagonal (knight behind-left of the husk) so both bodies
+    // sit side by side a full tile-width apart, clear of the tower; cleric,
+    // archer and mage fan across the front, doom zone clear on the right
+    place(knight, 1, 4, 31, 'E'); place(archer, 4, 6, 27, 'N');
+    place(mage, 8, 8, 19, 'N'); place(cleric, 2, 7, 29, 'N');
+    place(bossU, 4, 1, 132, 'S'); place(huskA, 2, 3, 21, 'N');
+    place(huskB, 6, 1, 32, 'S'); place(acolyte, 8, 1, 24, 'S');
     setOrder(archer, [cleric, huskB, knight, mage, acolyte, huskA, bossU]);
     setTelegraph(state, 6, 4);
     const prev = damagePreview(state, knight, huskA, knight.atk);
@@ -111,11 +112,16 @@ function stageShot(name) {
       'Mira\'s turn — Mend a green ally, then scatter!',
     ];
   } else if (name === 'backstab') {
-    place(knight, 4, 2, 38, 'N'); place(archer, 1, 3, 27, 'E');
-    place(mage, 3, 4, 25, 'N'); place(cleric, 6, 5, 24, 'N');
-    place(bossU, 4, 1, 74, 'N'); place(huskA, 6, 3, 12, 'W');
-    place(huskB, 6, 2, 0, 'S'); place(acolyte, 7, 1, 24, 'S');
+    // diagonal backstab: Bram behind-left of the north-facing Warden, both
+    // on Lv2 and a full tile-width apart on screen so neither body nor HP
+    // bar overlaps; he has just struck (acted), so no red target ellipse
+    // rings the pair and the damage popup clears the boss's head
+    place(knight, 4, 3, 38, 'E'); place(archer, 1, 3, 27, 'E');
+    place(mage, 2, 7, 25, 'N'); place(cleric, 6, 5, 24, 'N');
+    place(bossU, 5, 2, 74, 'N'); place(huskA, 8, 3, 12, 'W');
+    place(huskB, 6, 2, 0, 'S'); place(acolyte, 8, 1, 24, 'S');
     setOrder(knight, [archer, bossU, cleric, mage, acolyte, huskA]);
+    knight.acted = true;
     const prev = damagePreview(state, knight, bossU, knight.atk);
     popup(bossU.x, bossU.y, '-' + prev.amount, prev.label);
     state.log = [
