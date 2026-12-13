@@ -556,16 +556,64 @@ function drawUnitRaw(ctx, unit, sx, sy, scale, t, opts = {}) {
   ctx.restore();
 }
 
+// Facing wedge: big bright chevron on the tile edge the unit faces,
+// yellow (ally) / white (enemy) with a thick dark outline so it reads on
+// blue move tiles, red attack tiles and striped blast tiles alike.
 export function drawFacingArrow(ctx, unit, sx, sy, scale) {
   const dirs = { N: [0.86, -0.5], S: [-0.86, 0.5], E: [0.86, 0.5], W: [-0.86, -0.5] };
   const [dx, dy] = dirs[unit.facing];
-  const r = 38 * scale * (unit.job === 'boss' ? 1.35 : 1);
+  const r = 40 * scale * (unit.job === 'boss' ? 1.35 : 1);
   const x = sx + dx * r, y = sy + dy * r * 0.62 + 5;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(dy * 0.62, dx));
-  form(ctx, [[17, 0], [-9, -11], [-3.5, 0], [-9, 11]], unit.side === 'party' ? '#ffe9a8' : '#ff8a76', { lw: 1.8 });
+  ctx.scale(scale, scale);
+  form(ctx, [[20, 0], [-10, -13], [-4, 0], [-10, 13]],
+    unit.side === 'party' ? '#ffd23d' : '#ffffff',
+    { lw: 3.4, ink: 'rgba(16,10,24,0.95)', flat: true });
+  // white-hot core stripe so the chevron pops even at thumbnail size
+  line(ctx, [[13, 0], [-3, 0]], 'rgba(255,255,255,0.95)', 3.2);
   ctx.restore();
+}
+
+// Base disc under every board unit: dark ellipse + firm contact shadow +
+// thin team ring (blue ally / red enemy) with a dark under-stroke, so the
+// unit is anchored to its tile and its side reads at a glance.
+const HERO_JOBS = new Set(['knight', 'archer', 'mage', 'cleric']);
+function baseRx(unit) {
+  return unit.job === 'boss' ? 54 : HERO_JOBS.has(unit.job) ? 39 : 35;
+}
+export function drawBaseDisc(ctx, unit, sx, sy, scale = 1) {
+  const rx = baseRx(unit) * scale, ry = rx * 0.42, cy = sy + 6 * scale;
+  // firm contact shadow, offset toward the light's opposite side
+  ctx.save(); ctx.translate(sx + 4 * scale, cy + 3 * scale); ctx.scale(1, 0.42);
+  const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, rx * 1.12);
+  sg.addColorStop(0, 'rgba(5,3,12,0.62)');
+  sg.addColorStop(0.62, 'rgba(5,3,12,0.42)');
+  sg.addColorStop(1, 'rgba(5,3,12,0)');
+  ctx.beginPath(); ctx.arc(0, 0, rx * 1.12, 0, 7); ctx.fillStyle = sg; ctx.fill();
+  ctx.restore();
+  // dark disc + darker core
+  ctx.beginPath(); ctx.ellipse(sx, cy, rx, ry, 0, 0, 7);
+  ctx.fillStyle = 'rgba(12,10,22,0.52)'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(sx, cy + 1, rx * 0.72, ry * 0.72, 0, 0, 7);
+  ctx.fillStyle = 'rgba(6,4,14,0.5)'; ctx.fill();
+  drawBaseRing(ctx, unit, sx, sy, scale, false);
+}
+function drawBaseRing(ctx, unit, sx, sy, scale, frontOnly) {
+  const rx = baseRx(unit) * scale, ry = rx * 0.42, cy = sy + 6 * scale;
+  const a0 = frontOnly ? 0 : 0, a1 = frontOnly ? Math.PI : Math.PI * 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(sx, cy, rx, ry, 0, a0, a1);
+  ctx.strokeStyle = 'rgba(10,6,18,0.88)'; ctx.lineWidth = 5 * scale; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(sx, cy, rx, ry, 0, a0, a1);
+  ctx.strokeStyle = unit.side === 'party' ? '#57b6ff' : '#ff5a4a';
+  ctx.lineWidth = 2.8 * scale; ctx.stroke();
+}
+// Front arc only, redrawn after the telegraph overlay so the team ring
+// stays readable over striped blast tiles without crossing the sprite.
+export function drawBaseRingFront(ctx, unit, sx, sy, scale = 1) {
+  drawBaseRing(ctx, unit, sx, sy, scale, true);
 }
 
 // ---- Agnes sprite units (v5): original chibi sprites, white-bg cutouts in
@@ -587,14 +635,28 @@ for (const job of SPRITE_JOBS) {
   entry.img.onload = () => {
     entry.settled = true;
     // pre-render the darkened back variant once (tint via source-atop)
-    const c = document.createElement('canvas');
-    c.width = entry.img.naturalWidth; c.height = entry.img.naturalHeight;
-    const g = c.getContext('2d');
-    g.drawImage(entry.img, 0, 0);
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = 'rgba(26,18,48,0.42)';
-    g.fillRect(0, 0, c.width, c.height);
-    entry.back = c;
+    const darken = (src) => {
+      const c = document.createElement('canvas');
+      c.width = entry.img.naturalWidth; c.height = entry.img.naturalHeight;
+      const g = c.getContext('2d');
+      g.drawImage(src, 0, 0);
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = 'rgba(26,18,48,0.42)';
+      g.fillRect(0, 0, c.width, c.height);
+      return c;
+    };
+    entry.back = darken(entry.img);
+    if (job === 'archer') {
+      // board-only bright variant: the green hood read muddy against the
+      // blue move tiles, so lift brightness/saturation ~28% at render
+      const c = document.createElement('canvas');
+      c.width = entry.img.naturalWidth; c.height = entry.img.naturalHeight;
+      const g = c.getContext('2d');
+      g.filter = 'brightness(1.27) saturate(1.30)';
+      g.drawImage(entry.img, 0, 0);
+      entry.bright = c;
+      entry.brightBack = darken(c);
+    }
   };
   entry.img.onerror = () => { entry.settled = true; };
   entry.img.src = new URL(`../assets/${job}.png`, import.meta.url).href;
@@ -605,13 +667,18 @@ export function spritesReady() {
 }
 
 export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
+  // heroes stand ~18% taller on the board (enemies/boss unchanged);
+  // portrait / turn-order / party list keep their fitted sizes
+  if (opts.board && HERO_JOBS.has(unit.job)) scale *= 1.18;
   const entry = spriteImgs[unit.job];
   if (!entry || !entry.back) { // not loaded yet / failed: procedural fallback
     drawUnitRaw(ctx, unit, sx, sy, scale, t, opts);
     return;
   }
   const away = unit.facing === 'N' || unit.facing === 'E';
-  const img = away ? entry.back : entry.img;
+  const img = opts.board && unit.job === 'archer' && entry.bright
+    ? (away ? entry.brightBack : entry.bright)
+    : (away ? entry.back : entry.img);
   const h = (SPRITE_H[unit.job] ?? 104) * scale;
   const w = h * (img.width / img.height);
   const bob = opts.still ? 0 : Math.sin(t / 520 + unit.id * 1.7) * 1.25 * scale;

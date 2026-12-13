@@ -6,7 +6,7 @@
 // units, slim panels. Screenshot-first (fixed t), labels sim-true.
 import { GRID_W, GRID_H } from './data.js';
 import { tileHeight, isWater, reachableTiles, attackTargets, activeUnit, timelinePreview, unitById, boss, key } from './sim.js';
-import { drawUnit, drawFacingArrow, unitScale } from './art.js';
+import { drawUnit, drawFacingArrow, drawBaseDisc, drawBaseRingFront, unitScale } from './art.js';
 
 export const W = 1280, H = 720;
 const CX = 665, CY = 186, TW = 96, TH = 48, HS = 32;
@@ -729,11 +729,13 @@ function drawPropsFor(ctx, s, t) {
     else if (p.kind === 'banner') drawBannerPost(ctx, sx + p.dx, sy + p.dy, t, p.x + p.y);
   }
 }
-const HEAD_TOP = { boss: 156, mage: 120, knight: 112, husk: 110, archer: 108, acolyte: 112, cleric: 108 }; // sprite heights + HP-bar gap
+// sprite heights + HP-bar gap; heroes are 1.18x on the board (art.js)
+const HEAD_TOP = { boss: 156, mage: 141, knight: 131, husk: 110, archer: 126, acolyte: 112, cleric: 126 };
 function hpBar(ctx, unit, sx, sy, w) {
   const frac = Math.max(0, unit.hp / unit.maxHp);
-  ctx.fillStyle = 'rgba(14,10,22,0.88)';
+  ctx.fillStyle = 'rgba(14,10,22,0.92)';
   ctx.beginPath(); ctx.roundRect(sx - w / 2 - 2, sy - 6, w + 4, 12, 5); ctx.fill();
+  ctx.strokeStyle = 'rgba(5,3,12,0.95)'; ctx.lineWidth = 1.6; ctx.stroke();
   if (frac > 0) {
     const hg = ctx.createLinearGradient(0, sy - 4, 0, sy + 4);
     if (unit.side === 'party') { hg.addColorStop(0, '#9df2ae'); hg.addColorStop(0.5, '#57d977'); hg.addColorStop(1, '#2f9e4f'); }
@@ -982,7 +984,7 @@ function drawScene(ctx, state, view, t) {
         ctx.stroke();
         const bounce = Math.abs(Math.sin(t / 320)) * 6;
         ctx.beginPath();
-        const ay = topY - 16 - bounce;
+        const ay = topY - 23 - bounce; // clear of the HP bar
         ctx.moveTo(sx - 11, ay); ctx.lineTo(sx + 11, ay); ctx.lineTo(sx, ay + 14);
         ctx.closePath(); ctx.fillStyle = '#ffd166'; ctx.fill();
         ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke();
@@ -994,9 +996,12 @@ function drawScene(ctx, state, view, t) {
         ctx.lineWidth = 4.2;
         ctx.stroke();
       }
+      drawBaseDisc(ctx, u, sx, sy, 1);
       drawFacingArrow(ctx, u, sx, sy, 1);
-      drawUnit(ctx, u, sx, sy + 7, 1, t, view);
-      hpBar(ctx, u, sx, topY, u.job === 'boss' ? 92 : 44);
+      drawUnit(ctx, u, sx, sy + 7, 1, t, { ...view, board: true });
+      // HP bars are drawn in a final pass below: inside this diagonal loop
+      // a bar could be painted over by a front unit, a prop, or the
+      // telegraph overlay (the Mage's bar vanished behind striped tiles)
     }
   }
 
@@ -1013,6 +1018,22 @@ function drawScene(ctx, state, view, t) {
       : unit && unit.job === 'cleric' && view.mode === 'ability' ? '#3ddc84' : '#ff4030';
     ctx.lineWidth = 4.2;
     ctx.stroke();
+  }
+
+  // final marker pass, back to front: team-ring front arc + facing wedge
+  // re-stated over the blast stripes, then every HP bar on top of all
+  // units/props/overlays so no bar can be occluded in a screenshot
+  const markers = state.units.filter((u) => u.alive)
+    .sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.y - b.y);
+  for (const u of markers) {
+    const { sx, sy } = posOf(u);
+    drawBaseRingFront(ctx, u, sx, sy, 1);
+    drawFacingArrow(ctx, u, sx, sy, 1);
+  }
+  for (const u of markers) {
+    const { sx, sy } = posOf(u);
+    // clamp below the top panel: a back-row boss's bar would sit off-screen
+    hpBar(ctx, u, sx, Math.max(76, sy - (HEAD_TOP[u.job] ?? 100)), u.job === 'boss' ? 92 : 44);
   }
 
   // two rain layers (far faint/short, near longer) + drifting dust motes;
