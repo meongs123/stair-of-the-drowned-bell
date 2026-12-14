@@ -86,17 +86,25 @@ function stageShot(name) {
     // acolyte on the east shelf, Archer mid-bridge on dry stone (never in
     // the canal), Cleric clear on the front bank away from tree/banner so
     // all 8 units are visible, Mage on the east rise, doom on the east bank
-    place(knight, 3, 4, 31, 'E'); place(archer, 6, 7, 27, 'N');
-    place(mage, 10, 9, 19, 'N'); place(cleric, 4, 9, 29, 'N');
+    // v7 denser staging: party pulled toward the centre (Archer at the
+    // bridge head in real range of the Husk at the telegraph centre, Mage on the
+    // east rise, Cleric on the front bank), second Husk caught at the centre of the
+    // Tolling Doom 3x3, hover forecast + cursor on that Husk — every label
+    // below is computed by damagePreview, nothing is painted on.
+    place(knight, 3, 4, 31, 'E'); place(archer, 6, 5, 27, 'N');
+    place(mage, 9, 8, 19, 'N'); place(cleric, 5, 9, 29, 'N');
     place(bossU, 7, 1, 132, 'S'); place(huskA, 4, 3, 21, 'N');
-    place(huskB, 10, 2, 32, 'S'); place(acolyte, 11, 1, 24, 'S');
+    place(huskB, 9, 4, 32, 'S'); place(acolyte, 11, 1, 24, 'S');
     setOrder(archer, [cleric, huskB, knight, mage, acolyte, huskA, bossU]);
     setTelegraph(state, 9, 4);
     const prev = damagePreview(state, knight, huskA, knight.atk);
     popup(huskA.x, huskA.y, '-' + prev.amount, prev.label);
+    const shotPrev = damagePreview(state, archer, huskB, archer.atk);
+    view.cursor = { x: huskB.x, y: huskB.y };
+    view.forecast = `${archer.name} → ${huskB.name}: ~${shotPrev.amount} dmg${shotPrev.label ? ' · ' + shotPrev.label : ''}`;
     state.log = [
-      'Bram strikes the Stair Husk from behind.',
-      'TOLLING DOOM: the red striped tiles blast next Warden turn. Move!',
+      'Bram strikes the Stair Husk from behind: back +30%.',
+      'TOLLING DOOM 3×3: striped tiles blast next Warden turn. Move!',
       'Sella\'s turn — cyan outlines move, red foes can be shot.',
     ];
   } else if (name === 'aoe') {

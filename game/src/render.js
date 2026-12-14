@@ -197,15 +197,45 @@ function brickWall(ctx, x, y, w, h, base, dark) {
   const bh = 15;
   for (let row = 0; row * bh < h; row++) {
     const yy = y + row * bh;
-    ctx.fillStyle = row % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)';
-    ctx.fillRect(x, yy, w, bh);
-    ctx.strokeStyle = 'rgba(30,34,52,0.38)';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke();
     const off = (row % 2) * 22;
+    // per-brick deterministic tone: warm/cool/dark blocks, never flat cartoon
+    for (let bx = x - 44 + off; bx < x + w; bx += 44) {
+      const hv = hash(Math.round(bx), Math.round(yy), 201);
+      ctx.fillStyle = hv > 0.82 ? 'rgba(255,226,180,0.16)'
+        : hv > 0.62 ? 'rgba(255,255,255,0.09)'
+        : hv > 0.3 ? 'rgba(0,0,0,0.05)' : 'rgba(24,28,52,0.17)';
+      ctx.fillRect(Math.max(x, bx), yy, Math.min(44, x + w - Math.max(x, bx)), Math.min(bh, y + h - yy));
+      if (hv > 0.55) { // chipped corner highlight on some blocks
+        ctx.fillStyle = 'rgba(255,244,214,0.20)';
+        ctx.fillRect(Math.max(x, bx) + 2, yy + 1.5, 12 + hv * 14, 2);
+      }
+    }
+    ctx.strokeStyle = 'rgba(26,28,46,0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke();
     for (let bx = x + off; bx < x + w; bx += 44) {
       ctx.beginPath(); ctx.moveTo(bx, yy); ctx.lineTo(bx, Math.min(yy + bh, y + h)); ctx.stroke();
     }
+  }
+  // stone speckle + hairline cracks + moss creeping from the mortar
+  for (let i = 0; i < Math.round(w * h / 260); i++) {
+    const px = x + hash(i, Math.round(x), 211) * w, py = y + hash(Math.round(y), i, 212) * h;
+    ctx.fillStyle = i % 2 ? 'rgba(255,240,210,0.13)' : 'rgba(20,22,40,0.16)';
+    ctx.beginPath(); ctx.ellipse(px, py, 2.6, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(28,30,48,0.5)'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    let px = x + (0.15 + hash(i, Math.round(x + y), 213) * 0.7) * w, py = y + hash(i, 7, 214) * h * 0.35;
+    ctx.beginPath(); ctx.moveTo(px, py);
+    for (let j = 0; j < 4; j++) { px += (hash(i, j, 215) - 0.5) * 14; py += 12 + hash(j, i, 216) * 14; ctx.lineTo(px, Math.min(py, y + h - 4)); }
+    ctx.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    const mx = x + hash(i, Math.round(y), 217) * w, my = y + h - hash(Math.round(x), i, 218) * h * 0.55;
+    const mg = ctx.createRadialGradient(mx, my, 1, mx, my, 15);
+    mg.addColorStop(0, 'rgba(92,148,72,0.55)'); mg.addColorStop(1, 'rgba(92,148,72,0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.ellipse(mx, my, 15, 8, 0, 0, Math.PI * 2); ctx.fill();
   }
   const vg = ctx.createLinearGradient(x, 0, x + w, 0);
   vg.addColorStop(0, 'rgba(255,240,210,0.14)');
@@ -250,7 +280,7 @@ function drawTower(ctx, t) {
   // side face (right, in shade)
   poly(ctx, [[x + w, y + 18], [x + w + 34, y + 2], [x + w + 34, y + h - 26], [x + w, y + h]], '#6d7484', true);
   // main face
-  brickWall(ctx, x, y, w, h, '#9aa1ae', 'rgba(20,24,44,0.35)');
+  brickWall(ctx, x, y, w, h, '#8d95a5', 'rgba(20,24,44,0.35)');
   // teal shingle lean-to roof on the left
   poly(ctx, [[x - 26, y + 74], [x + 44, y + 34], [x + 44, y + 58], [x - 26, y + 100]], '#2e7d8c', true);
   ctx.strokeStyle = 'rgba(14,50,60,0.7)'; ctx.lineWidth = 2;
@@ -311,7 +341,7 @@ function drawTower(ctx, t) {
 function drawWatchtower(ctx, t) {
   const x = 958, y = 88, w = 100, h = 176;
   polyGrad(ctx, [[x - 26, y + h + 16], [x + 30, y + h - 22], [x + w + 44, y + h - 52], [x + w + 60, y + h - 18], [x + 40, y + h + 30]], ['#5c9448', '#466f38', '#2e4f26']);
-  brickWall(ctx, x, y, w, h, '#8f96a4', 'rgba(20,24,44,0.4)');
+  brickWall(ctx, x, y, w, h, '#848c9c', 'rgba(20,24,44,0.4)');
   // broken top + teal cap roof
   poly(ctx, [[x - 8, y + 6], [x + w / 2, y - 34], [x + w + 8, y + 6], [x + w - 8, y + 14], [x + 8, y + 14]], '#2e7d8c', true);
   ctx.strokeStyle = 'rgba(14,50,60,0.7)'; ctx.lineWidth = 2;
@@ -492,13 +522,11 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
       const b2 = (x + y) % 2;
       tg.addColorStop(0, b2 ? '#b4bac4' : '#c2c8d1'); tg.addColorStop(0.55, '#99a1ad'); tg.addColorStop(1, '#767f8d');
     } else if (roof) { // lavender-slate roof: pale violet-grey, never canal navy
-      const b2 = (x + y) % 2;
-      tg.addColorStop(0, b2 ? '#8388c2' : '#8f94ca'); tg.addColorStop(0.55, b2 ? '#666ca8' : '#7176b2');
-      tg.addColorStop(1, '#454a80');
-    } else if (stone) { // grey ruin paving
-      const b2 = (x + y) % 2;
-      tg.addColorStop(0, b2 ? '#aeb6c2' : '#bcc2cd'); tg.addColorStop(0.55, b2 ? '#969daa' : '#a3aab6');
-      tg.addColorStop(1, b2 ? '#79818f' : '#848c99');
+      const rp = [['#8388c2', '#666ca8', '#454a80'], ['#8f94ca', '#7176b2', '#4c5188'], ['#7a80b8', '#5d639e', '#3f4478']][Math.floor(hash(x, y, 3) * 3)];
+      tg.addColorStop(0, rp[0]); tg.addColorStop(0.55, rp[1]); tg.addColorStop(1, rp[2]);
+    } else if (stone) { // grey ruin paving, three weathered palettes
+      const sp = [['#aeb6c2', '#969daa', '#79818f'], ['#bcc2cd', '#a3aab6', '#848c99'], ['#b3b0a4', '#9b978a', '#7d7a6e']][Math.floor(hash(x, y, 3) * 3)];
+      tg.addColorStop(0, sp[0]); tg.addColorStop(0.55, sp[1]); tg.addColorStop(1, sp[2]);
     } else if (isPath(x, y)) {
       tg.addColorStop(0, '#bfa06e'); tg.addColorStop(0.55, '#a48d5c'); tg.addColorStop(1, '#85704a');
     } else {
@@ -673,6 +701,31 @@ function drawTileTop(ctx, x, y, sx, sy, t) {
       }
     }
   }
+  if (!water) { // per-tile deterministic wear: warm/cool tint blotch so no
+    // two tiles of a zone repeat, plus a second crack on some stone/roof
+    const hv = hash(x, y, 231);
+    const bx = sx + (hash(x, y, 232) - 0.5) * 34, by = sy + (hash(y, x, 233) - 0.5) * 16;
+    const bg2 = ctx.createRadialGradient(bx, by, 2, bx, by, 26);
+    bg2.addColorStop(0, hv > 0.55 ? 'rgba(255,230,180,0.18)' : 'rgba(30,40,80,0.19)');
+    bg2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg2;
+    ctx.beginPath(); ctx.ellipse(bx, by, 26, 13, -0.4, 0, Math.PI * 2); ctx.fill();
+    if ((stone || roof || bridge) && hv > 0.45) {
+      ctx.strokeStyle = 'rgba(38,42,58,0.5)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      const cx2 = sx + (hash(x, y, 234) - 0.5) * 36, cy2 = sy + (hash(y, x, 235) - 0.5) * 18;
+      ctx.beginPath(); ctx.moveTo(cx2 - 10, cy2 - 3);
+      ctx.lineTo(cx2 - 2, cy2 + 2); ctx.lineTo(cx2 + 5, cy2 - 2); ctx.lineTo(cx2 + 11, cy2 + 3); ctx.stroke();
+      for (let i = 0; i < 4; i++) { // grit pebbles
+        ctx.fillStyle = i % 2 ? 'rgba(60,66,84,0.4)' : 'rgba(240,238,230,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(sx + (hash(x, y, i + 236) - 0.5) * 52, sy + (hash(y, x, i + 240) - 0.5) * 24, 2.2, 1.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (!stone && !roof && hv > 0.68) { // dry worn patch on grass
+      ctx.fillStyle = 'rgba(196,170,110,0.28)';
+      ctx.beginPath(); ctx.ellipse(bx, by, 13, 6, -0.3, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   // soft AO pooled at the front vertex + side corners
   for (const [ax, ay, ar] of [[sx, sy + TH / 2, 24], [sx - TW / 2, sy, 16], [sx + TW / 2, sy, 16]]) {
     const ag = ctx.createRadialGradient(ax, ay, 1, ax, ay, ar);
@@ -823,33 +876,91 @@ function drawHeightShadows(ctx) {
 // ---------- props: trees, torches, banners, rocks ----------
 function drawTree(ctx, sx, sy, s, pine) {
   ctx.save(); ctx.translate(sx + 4 * s, sy + 4); ctx.scale(1, 0.34);
-  const tg = ctx.createRadialGradient(0, 0, 2, 0, 0, 26 * s);
-  tg.addColorStop(0, 'rgba(8,5,16,0.42)'); tg.addColorStop(1, 'rgba(8,5,16,0)');
-  ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(0, 0, 26 * s, 0, Math.PI * 2); ctx.fill();
+  const tg = ctx.createRadialGradient(0, 0, 2, 0, 0, 28 * s);
+  tg.addColorStop(0, 'rgba(8,5,16,0.46)'); tg.addColorStop(1, 'rgba(8,5,16,0)');
+  ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(0, 0, 28 * s, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  poly(ctx, [[sx - 4 * s, sy], [sx + 4 * s, sy], [sx + 2.6 * s, sy - 26 * s], [sx - 2.6 * s, sy - 26 * s]], '#5a4632', true);
+  const seed = Math.round(sx * 3 + sy);
+  // gnarled trunk: tapered, bark ridges, root flare, two bare branches
+  poly(ctx, [[sx - 6 * s, sy + 2], [sx - 3.4 * s, sy - 30 * s], [sx + 3.4 * s, sy - 30 * s], [sx + 6 * s, sy + 2], [sx + 2 * s, sy - 3 * s], [sx - 2 * s, sy - 3 * s]], '#5a4632', true);
+  poly(ctx, [[sx - 6 * s, sy + 2], [sx - 3.4 * s, sy - 30 * s], [sx - 0.6 * s, sy - 30 * s], [sx - 1.6 * s, sy + 1]], '#7a5f42', false); // lit bark face
+  ctx.strokeStyle = 'rgba(38,26,16,0.75)'; ctx.lineWidth = 1.5 * s; ctx.lineCap = 'round';
+  for (const dx of [-3, 0.5, 3.4]) {
+    ctx.beginPath(); ctx.moveTo(sx + dx * s, sy - 2 * s);
+    ctx.quadraticCurveTo(sx + (dx + 1.2) * s, sy - 15 * s, sx + dx * 0.7 * s, sy - 28 * s); ctx.stroke();
+  }
+  ctx.strokeStyle = '#4c3a28'; ctx.lineWidth = 3.2 * s;
+  ctx.beginPath(); ctx.moveTo(sx - 2 * s, sy - 24 * s); ctx.quadraticCurveTo(sx - 13 * s, sy - 34 * s, sx - 19 * s, sy - 44 * s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sx + 2 * s, sy - 26 * s); ctx.quadraticCurveTo(sx + 12 * s, sy - 36 * s, sx + 18 * s, sy - 47 * s); ctx.stroke();
+  ctx.lineWidth = 2 * s;
+  ctx.beginPath(); ctx.moveTo(sx, sy - 29 * s); ctx.quadraticCurveTo(sx - 3 * s, sy - 42 * s, sx - 6 * s, sy - 52 * s); ctx.stroke();
+  for (const dx of [-8, -3, 4, 9]) { // roots gripping the tile
+    ctx.strokeStyle = 'rgba(60,44,30,0.9)'; ctx.lineWidth = 2.4 * s;
+    ctx.beginPath(); ctx.moveTo(sx + dx * 0.4 * s, sy - 1);
+    ctx.quadraticCurveTo(sx + dx * s, sy + 1, sx + dx * 1.5 * s, sy + 3.5 * s); ctx.stroke();
+  }
+  const leafCluster = (bx, by, r, tones) => {
+    // scalloped multi-lobe cluster, not one smooth lollipop circle
+    for (let i = 0; i < 7; i++) {
+      const ang = (i / 7) * Math.PI * 2 + hash(seed, i, 221) * 0.7;
+      const lx = sx + (bx + Math.cos(ang) * r * 0.55) * s, ly = sy + (by + Math.sin(ang) * r * 0.42) * s;
+      const lr = r * (0.5 + hash(i, seed, 222) * 0.22) * s;
+      const cg = ctx.createRadialGradient(lx - lr * 0.35, ly - lr * 0.42, lr * 0.12, lx, ly, lr);
+      cg.addColorStop(0, tones[0]); cg.addColorStop(0.55, tones[1]); cg.addColorStop(1, tones[2]);
+      ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fillStyle = cg; ctx.fill();
+    }
+    const cg = ctx.createRadialGradient(sx + (bx - r * 0.3) * s, sy + (by - r * 0.38) * s, r * s * 0.12,
+      sx + bx * s, sy + by * s, r * s);
+    cg.addColorStop(0, tones[0]); cg.addColorStop(0.55, tones[1]); cg.addColorStop(1, tones[2]);
+    ctx.beginPath(); ctx.arc(sx + bx * s, sy + by * s, r * 0.82 * s, 0, Math.PI * 2); ctx.fillStyle = cg; ctx.fill();
+  };
   if (pine) {
-    for (let i = 0; i < 3; i++) {
-      const wdt = (30 - i * 7) * s, top = sy - (34 + i * 20) * s, bot = sy - (16 + i * 20) * s;
-      poly(ctx, [[sx - wdt, bot], [sx, top], [sx + wdt, bot], [sx + wdt * 0.4, bot - 5 * s], [sx, bot - 1 * s], [sx - wdt * 0.4, bot - 5 * s]], i % 2 ? '#2e6e42' : '#357a4a', true);
-      poly(ctx, [[sx - wdt, bot], [sx, top], [sx, bot]], 'rgba(160,230,150,0.28)', false);
+    for (let i = 0; i < 4; i++) { // jagged needle tiers, dark under-layer first
+      const wdt = (32 - i * 6.5) * s, top = sy - (36 + i * 17) * s, bot = sy - (15 + i * 17) * s;
+      for (const [dy, col] of [[4 * s, '#1f4d30'], [0, i % 2 ? '#2e6e42' : '#357a4a']]) {
+        ctx.beginPath();
+        ctx.moveTo(sx - wdt, bot + dy);
+        for (let j = 1; j <= 6; j++) { // saw-tooth lower edge
+          const fx = sx - wdt + (2 * wdt * j) / 6;
+          ctx.lineTo(fx - wdt / 6, bot + dy + (j % 2 ? 3.4 * s : -1 * s));
+          ctx.lineTo(fx, bot + dy - 2 * s);
+        }
+        ctx.lineTo(sx, top + dy); ctx.closePath();
+        ctx.fillStyle = col; ctx.fill();
+        ctx.strokeStyle = 'rgba(18,40,24,0.55)'; ctx.lineWidth = 1.3; ctx.stroke();
+      }
+      poly(ctx, [[sx - wdt, bot], [sx, top], [sx - wdt * 0.25, bot - 2 * s]], 'rgba(170,235,160,0.30)', false);
+      ctx.strokeStyle = 'rgba(20,56,34,0.65)'; ctx.lineWidth = 1.2;
+      for (let j = 0; j < 7; j++) { // needle strokes
+        const nx = sx + (hash(seed, i * 7 + j, 223) - 0.5) * wdt * 1.5;
+        const ny = bot - hash(j, seed, 224) * (bot - top) * 0.55;
+        ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(nx + 3 * s, ny + 4 * s); ctx.stroke();
+      }
     }
   } else {
-    const blobs = [[0, -52, 24], [-17, -40, 17], [17, -40, 17], [-8, -62, 16], [10, -60, 15]];
-    for (const [bx, by, r] of blobs) { // radial-gradient canopy blobs
-      const cg = ctx.createRadialGradient(sx + (bx - r * 0.35) * s, sy + (by - r * 0.42) * s, r * s * 0.15,
-        sx + bx * s, sy + by * s, r * s);
-      cg.addColorStop(0, '#6faf58'); cg.addColorStop(0.55, '#3f7f3a'); cg.addColorStop(1, '#2a5a2c');
-      ctx.beginPath(); ctx.arc(sx + bx * s, sy + by * s, r * s, 0, Math.PI * 2);
-      ctx.fillStyle = cg; ctx.fill();
-      ctx.strokeStyle = 'rgba(23,16,31,0.34)'; ctx.lineWidth = 1.5; ctx.stroke();
+    // back (dark) -> mid -> front (lit) canopy layers
+    leafCluster(-13, -46, 19, ['#4c8a44', '#2f6334', '#1e4426']);
+    leafCluster(14, -48, 18, ['#4c8a44', '#2f6334', '#1e4426']);
+    leafCluster(0, -58, 23, ['#6faf58', '#3f7f3a', '#2a5a2c']);
+    leafCluster(-16, -36, 14, ['#7cb45e', '#47763a', '#2c5228']);
+    leafCluster(16, -37, 14, ['#86c068', '#4c8a44', '#2f6334']);
+    leafCluster(-4, -68, 15, ['#8fce72', '#57a04c', '#35703a']);
+    // leaf speckle in three tones + blossom, deterministic per tree
+    for (let i = 0; i < 46; i++) {
+      const lx = sx + (hash(seed, i, 225) - 0.5) * 58 * s;
+      const ly = sy - (34 + hash(i, seed, 226) * 44) * s;
+      ctx.fillStyle = ['rgba(190,240,150,0.55)', 'rgba(110,190,90,0.5)', 'rgba(30,80,40,0.5)'][i % 3];
+      ctx.beginPath(); ctx.ellipse(lx, ly, 2.6 * s, 1.7 * s, hash(i, seed, 227) * 3, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = '#e88bb0';
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       ctx.beginPath();
-      ctx.arc(sx + (hash(i, sx, 1) - 0.5) * 44 * s, sy - (36 + hash(i, sy, 2) * 34) * s, 2.4 * s, 0, Math.PI * 2);
+      ctx.arc(sx + (hash(i, seed, 228) - 0.5) * 48 * s, sy - (38 + hash(seed, i, 229) * 36) * s, 2.3 * s, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.strokeStyle = 'rgba(74,124,58,0.8)'; ctx.lineWidth = 1.7 * s; // hanging vine
+    ctx.beginPath(); ctx.moveTo(sx + 20 * s, sy - 42 * s);
+    ctx.quadraticCurveTo(sx + 23 * s, sy - 30 * s, sx + 20 * s, sy - 20 * s); ctx.stroke();
   }
 }
 function drawTorch(ctx, sx, sy, t, seed) {
@@ -1066,19 +1177,30 @@ function drawPropsFor(ctx, s, t) {
 const HEAD_TOP = { boss: 118, mage: 108, knight: 100, husk: 84, archer: 97, acolyte: 86, cleric: 97 };
 function hpBar(ctx, unit, sx, sy, w) {
   const frac = Math.max(0, unit.hp / unit.maxHp);
-  ctx.fillStyle = 'rgba(14,10,22,0.92)';
-  ctx.beginPath(); ctx.roundRect(sx - w / 2 - 2, sy - 6, w + 4, 12, 5); ctx.fill();
-  ctx.strokeStyle = 'rgba(5,3,12,0.95)'; ctx.lineWidth = 1.6; ctx.stroke();
+  // v7 readability: taller bar, white+ink double outline, quarter ticks,
+  // 13px number with dark halo — reads at 300px thumbnail
+  ctx.beginPath(); ctx.roundRect(sx - w / 2 - 3.5, sy - 9.5, w + 7, 19, 7);
+  ctx.fillStyle = 'rgba(10,7,18,0.94)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,246,220,0.9)'; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(sx - w / 2 - 1.5, sy - 7.5, w + 3, 15, 5.5);
+  ctx.strokeStyle = 'rgba(5,3,12,0.95)'; ctx.lineWidth = 1.4; ctx.stroke();
   if (frac > 0) {
-    const hg = ctx.createLinearGradient(0, sy - 4, 0, sy + 4);
-    if (unit.side === 'party') { hg.addColorStop(0, '#9df2ae'); hg.addColorStop(0.5, '#57d977'); hg.addColorStop(1, '#2f9e4f'); }
-    else { hg.addColorStop(0, '#ffb3a3'); hg.addColorStop(0.5, '#ff6b5e'); hg.addColorStop(1, '#d63c30'); }
+    const hg = ctx.createLinearGradient(0, sy - 6, 0, sy + 6);
+    if (unit.side === 'party') { hg.addColorStop(0, '#b8ffc4'); hg.addColorStop(0.5, '#57d977'); hg.addColorStop(1, '#278a44'); }
+    else { hg.addColorStop(0, '#ffc9b8'); hg.addColorStop(0.5, '#ff6b5e'); hg.addColorStop(1, '#c22e24'); }
     ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - 4, w * frac, 8, 4); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.beginPath(); ctx.roundRect(sx - w / 2 + 1, sy - 3.4, Math.max(0, w * frac - 2), 2.6, 1.3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - 6, Math.max(7, w * frac), 12, 4.5); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.beginPath(); ctx.roundRect(sx - w / 2 + 1.5, sy - 5, Math.max(0, w * frac - 3), 3.6, 1.8); ctx.fill();
   }
-  text(ctx, String(unit.hp), sx, sy + 1, 10, '#fff', 'center', '900', 'Arial, sans-serif');
+  ctx.strokeStyle = 'rgba(10,7,18,0.55)'; ctx.lineWidth = 1.4;
+  for (const f of [0.25, 0.5, 0.75]) {
+    ctx.beginPath(); ctx.moveTo(sx - w / 2 + w * f, sy - 6); ctx.lineTo(sx - w / 2 + w * f, sy + 6); ctx.stroke();
+  }
+  ctx.font = '900 13px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(8,5,16,0.95)';
+  ctx.strokeText(String(unit.hp), sx, sy + 0.5);
+  ctx.fillStyle = '#fff'; ctx.fillText(String(unit.hp), sx, sy + 0.5);
 }
 
 export function buildHighlights(state, view) {
@@ -1244,12 +1366,19 @@ export function render(ctx, state, view) {
     const { sx, sy } = isoToScreen(p.x, p.y);
     const hit = state.units.find((u) => u.alive && u.x === p.x && u.y === p.y);
     const topY = sy - (hit ? (HEAD_TOP[hit.job] ?? 90) : 90);
-    const yy = Math.max(90, topY - 40) - p.rise;
-    const px = Math.max(215, Math.min(1065, sx + (hit && hit.job === 'boss' ? 82 : 50)));
+    const yy = Math.max(96, topY - 52) - p.rise;
+    const px = Math.max(235, Math.min(1045, sx + (hit && hit.job === 'boss' ? 96 : 72)));
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, p.ttl));
-    outlinedText(ctx, p.text, px, yy, p.big ? 38 : 27, p.color);
-    if (p.label) outlinedText(ctx, p.label, px, yy + 30, 19, '#ffe9a8');
+    if (p.label) { // dark pill behind the rule label so it never merges with tiles
+      ctx.font = '900 21px Georgia, serif';
+      const lw = ctx.measureText(p.label).width + 26;
+      ctx.beginPath(); ctx.roundRect(px - lw / 2, yy + 20, lw, 30, 9);
+      ctx.fillStyle = 'rgba(16,10,28,0.88)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,209,102,0.75)'; ctx.lineWidth = 1.8; ctx.stroke();
+    }
+    outlinedText(ctx, p.text, px, yy, p.big ? 50 : 34, p.color);
+    if (p.label) outlinedText(ctx, p.label, px, yy + 36, 21, '#ffe9a8');
     ctx.restore();
   }
 
@@ -1371,7 +1500,7 @@ function drawScene(ctx, state, view, t) {
   for (const u of markers) {
     const { sx, sy } = posOf(u);
     // clamp below the top panel: a back-row boss's bar would sit off-screen
-    hpBar(ctx, u, sx, Math.max(76, sy - (HEAD_TOP[u.job] ?? 90)), u.job === 'boss' ? 84 : 40);
+    hpBar(ctx, u, sx, Math.max(80, sy - (HEAD_TOP[u.job] ?? 90)), u.job === 'boss' ? 100 : 54);
   }
 
   // two rain layers (far faint/short, near longer) + drifting dust motes;
@@ -1399,9 +1528,9 @@ function drawScene(ctx, state, view, t) {
 
 function drawTopBar(ctx, state, view, t) {
   panel(ctx, 8, 8, W - 16, 58, 'rgba(20,14,34,0.94)');
-  text(ctx, 'STAIR OF THE', 22, 26, 17, '#ffd166');
-  text(ctx, 'DROWNED BELL', 22, 47, 17, '#fff3d6');
-  text(ctx, 'high ground hits harder', 178, 37, 13.5, '#cbb8e8', 'left', 'italic 600');
+  text(ctx, 'STAIR OF THE', 22, 25, 18.5, '#ffd166');
+  text(ctx, 'DROWNED BELL', 22, 48, 18.5, '#fff3d6');
+  text(ctx, 'high ground hits harder', 188, 37, 14.5, '#cbb8e8', 'left', 'italic 600');
   text(ctx, 'TURN ORDER', 665, 17, 11.5, '#cbb8e8', 'center', '900', 'Arial, sans-serif');
   const order = timelinePreview(state, 8);
   const slotW = 56;
@@ -1499,9 +1628,9 @@ function drawRightPanel(ctx, state, view, t) {
     ctx.beginPath(); ctx.roundRect(1130, 174, 134, 66, 10);
     ctx.fillStyle = 'rgba(255,60,20,0.45)'; ctx.fill();
     ctx.strokeStyle = '#ffd23d'; ctx.lineWidth = 2.4; ctx.stroke();
-    text(ctx, '! TOLLING DOOM', cxp, 193, 13.5, '#ffe9a8', 'center', '900', 'Arial, sans-serif');
-    text(ctx, 'striped tiles blast', cxp, 213, 11.5, '#fff', 'center', '700', 'Arial, sans-serif');
-    text(ctx, 'next turn — move!', cxp, 228, 11.5, '#fff', 'center', '700', 'Arial, sans-serif');
+    text(ctx, '! TOLLING DOOM', cxp, 192, 14, '#ffe9a8', 'center', '900', 'Arial, sans-serif');
+    text(ctx, '3×3 striped blast', cxp, 212, 12.5, '#fff', 'center', '900', 'Arial, sans-serif');
+    text(ctx, 'next turn — move!', cxp, 229, 11.5, '#fff', 'center', '700', 'Arial, sans-serif');
   }
   text(ctx, 'THE CLIMB', cxp, 266, 12.5, '#ffd166', 'center', '900', 'Arial, sans-serif');
   const rules = [
@@ -1536,13 +1665,13 @@ function drawBottomBar(ctx, state, view) {
     text(ctx, line, 24, 672 + i * 24, 15, i === lines.length - 1 ? '#fff3d6' : '#b9a8d4', 'left', '600', 'Arial, sans-serif');
   });
   if (view.forecast) {
-    ctx.beginPath(); ctx.roundRect(760, 660, 300, 42, 10);
+    ctx.beginPath(); ctx.roundRect(716, 660, 344, 42, 10);
     ctx.fillStyle = 'rgba(255,90,40,0.28)'; ctx.fill();
     ctx.strokeStyle = '#ffb03d'; ctx.lineWidth = 2; ctx.stroke();
-    text(ctx, view.forecast, 910, 681, 15.5, '#ffe9a8', 'center', '900', 'Arial, sans-serif');
+    text(ctx, view.forecast, 888, 681, 15.5, '#ffe9a8', 'center', '900', 'Arial, sans-serif');
   }
-  text(ctx, 'HIGH GROUND +15%/LV', 1174, 672, 13.5, '#a8ffc9', 'center', '900', 'Arial, sans-serif');
-  text(ctx, 'SIDE +15% · BACK +30%', 1174, 694, 13.5, '#ffd166', 'center', '900', 'Arial, sans-serif');
+  text(ctx, 'HIGH GROUND +15%/LEVEL', 1170, 671, 13.5, '#a8ffc9', 'center', '900', 'Arial, sans-serif');
+  text(ctx, 'FLANK +15% · BACK +30%', 1170, 694, 13.5, '#ffd166', 'center', '900', 'Arial, sans-serif');
 }
 
 function drawHelp(ctx) {

@@ -44,7 +44,7 @@ cliff boulders, bushes, the wide canal and its stone bridge, braziers,
 banners, the great bell — and `art.js` draws each unit from an original chibi sprite
 (`game/assets/<job>.png`, head ~1/3 of body, layered job outfit, painterly
 shading; the Bell Warden looms 1.35x) so jobs read by silhouette at a
-glance, flipping + darkening with a cape panel for back views and falling
+glance, flipping + darkening with a folded cape panel over the torso for back views and falling
 back to procedural multi-part canvas units until the PNGs load.
 `tests/bot-sim.mjs` drives the real sim headlessly:
 over 600 games per bot a random party wins **0.0%**, a greedy damage-first
