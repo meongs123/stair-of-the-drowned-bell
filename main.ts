@@ -38,8 +38,8 @@ const caps: DossierCaps = {
 const shotCount = existsSync(join(here, 'screenshots'))
   ? readdirSync(join(here, 'screenshots')).filter((f) => /\.(jpe?g|png)$/i.test(f)).length
   : 0;
-if (shotCount < 3 || shotCount > 4) {
-  console.error(`main.ts: ${shotCount} screenshots, the gate wants 3 or 4`);
+if (shotCount !== 4) {
+  console.error(`main.ts: ${shotCount} screenshots, this entry ships exactly 4`);
   process.exit(1);
 }
 
