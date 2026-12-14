@@ -87,14 +87,17 @@ function stageShot(name) {
     // the canal), Cleric clear on the front bank away from tree/banner so
     // all 8 units are visible, Mage on the east rise, doom on the east bank
     // v7 denser staging: party pulled toward the centre (Archer at the
-    // bridge head in real range of the Husk at the telegraph centre, Mage on the
-    // east rise, Cleric on the front bank), second Husk caught at the centre of the
-    // Tolling Doom 3x3, hover forecast + cursor on that Husk — every label
-    // below is computed by damagePreview, nothing is painted on.
+    // bridge head in real range of the Husk in the telegraph, Mage on the
+    // east rise, Cleric on the front bank), second Husk caught on the west
+    // edge tile of the Tolling Doom 3x3 (at the centre its body was buried
+    // under the surrounding striped tiles; on the edge it stands clear,
+    // same height/facing so the forecast stays SIDE +15%), hover forecast
+    // + cursor on that Husk — every label below is computed by
+    // damagePreview, nothing is painted on.
     place(knight, 3, 4, 31, 'E'); place(archer, 6, 5, 27, 'N');
     place(mage, 9, 8, 19, 'N'); place(cleric, 5, 9, 29, 'N');
     place(bossU, 7, 1, 132, 'S'); place(huskA, 4, 3, 21, 'N');
-    place(huskB, 9, 4, 32, 'S'); place(acolyte, 11, 1, 24, 'S');
+    place(huskB, 8, 4, 32, 'S'); place(acolyte, 11, 1, 24, 'S');
     setOrder(archer, [cleric, huskB, knight, mage, acolyte, huskA, bossU]);
     setTelegraph(state, 9, 4);
     const prev = damagePreview(state, knight, huskA, knight.atk);

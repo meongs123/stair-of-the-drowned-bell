@@ -721,48 +721,5 @@ export function drawUnit(ctx, unit, sx, sy, scale, t, opts = {}) {
     }
   }
   ctx.drawImage(img, -(SPRITE_AX[unit.job] ?? 0.55) * w, -h + 2 * scale, w, h);
-  if (away) {
-    // v7 back view: a folded cape panel over the torso front (shoulders to
-    // hem, head/helm/hood untouched) so facing away reads as cape + back,
-    // not a darkened mirror of the face. Narrower than the sprite so the
-    // weapon/shield edges still peek out at the sides.
-    const cw = w * 0.175, top = -h * 0.55;
-    const cc = CAPE_COLOR[unit.job] || '#54402e';
-    const g = ctx.createLinearGradient(-cw, top, cw, 0);
-    g.addColorStop(0, shade(cc, 1.12)); g.addColorStop(0.5, shade(cc, 0.94)); g.addColorStop(1, shade(cc, 0.6));
-    ctx.fillStyle = g;
-    ctx.strokeStyle = 'rgba(46,30,20,0.8)'; ctx.lineWidth = 1.6 * scale;
-    ctx.beginPath();
-    ctx.moveTo(-cw, top);
-    ctx.quadraticCurveTo(-cw * 1.22, -h * 0.32, -cw * 1.05, -3 * scale);
-    ctx.quadraticCurveTo(-cw * 0.45, 3.5 * scale, 0, -1 * scale);
-    ctx.quadraticCurveTo(cw * 0.45, 3.5 * scale, cw * 1.05, -3 * scale);
-    ctx.quadraticCurveTo(cw * 1.22, -h * 0.32, cw, top);
-    ctx.quadraticCurveTo(0, top - h * 0.055, -cw, top);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // shoulder yoke shade + three fold valleys with highlight ridges
-    ctx.fillStyle = 'rgba(20,12,24,0.22)';
-    ctx.beginPath();
-    ctx.moveTo(-cw, top); ctx.quadraticCurveTo(0, top - h * 0.055, cw, top);
-    ctx.quadraticCurveTo(cw * 0.6, top + h * 0.09, 0, top + h * 0.11);
-    ctx.quadraticCurveTo(-cw * 0.6, top + h * 0.09, -cw, top);
-    ctx.closePath(); ctx.fill();
-    for (const f of [-0.5, 0, 0.5]) {
-      ctx.strokeStyle = 'rgba(18,10,20,0.45)'; ctx.lineWidth = 1.9 * scale; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(cw * f, top + h * 0.06);
-      ctx.quadraticCurveTo(cw * f * 1.3, -h * 0.3, cw * f * 1.45, -4 * scale); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,238,200,0.28)'; ctx.lineWidth = 1.3 * scale;
-      ctx.beginPath(); ctx.moveTo(cw * f + 2.4 * scale, top + h * 0.07);
-      ctx.quadraticCurveTo(cw * f * 1.3 + 2.4 * scale, -h * 0.3, cw * f * 1.45 + 2.4 * scale, -5 * scale); ctx.stroke();
-    }
-    // gold hem trim + centre clasp so the cape reads as garment, not blob
-    ctx.strokeStyle = 'rgba(233,185,73,0.9)'; ctx.lineWidth = 2.2 * scale;
-    ctx.beginPath();
-    ctx.moveTo(-cw * 1.02, -5 * scale);
-    ctx.quadraticCurveTo(-cw * 0.45, 2.5 * scale, 0, -2 * scale);
-    ctx.quadraticCurveTo(cw * 0.45, 2.5 * scale, cw * 1.02, -5 * scale);
-    ctx.stroke();
-    ell(ctx, 0, top + h * 0.045, 3.4 * scale, 3.4 * scale, GOLD, { stroke: false, flat: true });
-  }
   ctx.restore();
 }

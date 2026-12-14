@@ -1360,25 +1360,37 @@ export function render(ctx, state, view) {
     ctx.setLineDash([]);
   }
 
-  // popups (damage numbers, labels) — stacked above the unit's HP bar so
-  // the label never sits on the bar; clamped below the top panel for the boss
+  // popups (damage numbers, labels) — stacked ~20px higher than v7 so the
+  // pill clears the target's HP bar (it sat on Husk 21 in battle); clamped
+  // so the damage glyph stays below the top panel. A multi-part label
+  // (BACK +30% · LOW GROUND -10%) wraps to two lines and its pill shifts
+  // right beside the HP bar: above a back-row boss bar there are only
+  // ~33px to the top panel, so a one-line pill raised straight up would
+  // cover the boss HP number instead of clearing it.
   for (const p of view.popups) {
     const { sx, sy } = isoToScreen(p.x, p.y);
     const hit = state.units.find((u) => u.alive && u.x === p.x && u.y === p.y);
     const topY = sy - (hit ? (HEAD_TOP[hit.job] ?? 90) : 90);
-    const yy = Math.max(96, topY - 52) - p.rise;
-    const px = Math.max(235, Math.min(1045, sx + (hit && hit.job === 'boss' ? 96 : 72)));
+    const yy = Math.max(82, topY - 72) - p.rise;
+    let px = Math.max(235, Math.min(1045, sx + (hit && hit.job === 'boss' ? 96 : 72)));
+    const lines = p.label ? p.label.split(' · ') : [];
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, p.ttl));
-    if (p.label) { // dark pill behind the rule label so it never merges with tiles
+    if (lines.length) { // dark pill behind the rule label so it never merges with tiles
       ctx.font = '900 21px Georgia, serif';
-      const lw = ctx.measureText(p.label).width + 26;
-      ctx.beginPath(); ctx.roundRect(px - lw / 2, yy + 20, lw, 30, 9);
+      const lw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 26;
+      if (lines.length > 1 && hit) {
+        // pill left edge clear of the target HP bar, right edge clear of
+        // the right panel (x 1128)
+        px = Math.min(1118 - lw / 2,
+          Math.max(px, sx + (hit.job === 'boss' ? 58 : 35) + lw / 2));
+      }
+      ctx.beginPath(); ctx.roundRect(px - lw / 2, yy + 20, lw, lines.length > 1 ? 58 : 30, 9);
       ctx.fillStyle = 'rgba(16,10,28,0.88)'; ctx.fill();
       ctx.strokeStyle = 'rgba(255,209,102,0.75)'; ctx.lineWidth = 1.8; ctx.stroke();
     }
     outlinedText(ctx, p.text, px, yy, p.big ? 50 : 34, p.color);
-    if (p.label) outlinedText(ctx, p.label, px, yy + 36, 21, '#ffe9a8');
+    lines.forEach((l, i) => outlinedText(ctx, l, px, yy + 36 + i * 25, 21, '#ffe9a8'));
     ctx.restore();
   }
 
@@ -1473,6 +1485,20 @@ function drawScene(ctx, state, view, t) {
   }
 
   drawTelegraphOverlay(ctx, state);
+  // units standing in the blast zone again over the overlay stripes: the
+  // re-striped front/side tiles chopped the centre Husk's body into the
+  // orange (only 7/8 units read in the battle shot). Feet stay grounded by
+  // the base disc; rings/markers/HP bars still land in the passes below.
+  if (state.telegraph) {
+    const blast = new Set(state.telegraph.tiles.map((tile) => tile.x + ',' + tile.y));
+    const caught = state.units.filter((u) => u.alive && blast.has(u.x + ',' + u.y))
+      .sort((a, b) => (a.x + a.y) - (b.x + b.y) || a.y - b.y);
+    for (const u of caught) {
+      const { sx, sy } = posOf(u);
+      drawBaseDisc(ctx, u, sx, sy, 0.90);
+      drawUnit(ctx, u, sx, sy + 6, BOARD_SCALE, t, { ...view, board: true });
+    }
+  }
   // active/target rings again over the blast stripes so they stay readable
   for (const u of state.units) {
     if (!u.alive || state.phase !== 'play') continue;
